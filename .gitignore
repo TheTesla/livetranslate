@@ -3,3 +3,10 @@ __pycache__/
 *.pyc
 out/
 testaudio/
+models/
+bench_stream/
+bench_vortrag_out/
+out_demo/
+.pytest_cache/
+*.egg-info/
+.claude/

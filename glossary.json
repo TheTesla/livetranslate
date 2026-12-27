@@ -1,0 +1,17 @@
+{
+  "_comment": "Glossar: Quellbegriff (wie er gesprochen/erkannt wird) -> Übersetzung pro Zielsprache. Wird im MT protect-and-substitute eingesetzt: der Begriff wird vor der Übersetzung durch einen Platzhalter ersetzt und danach restauriert, damit das MT-Modell ihn nicht zerlegt.",
+  "glossary": {
+    "MKR WAN 1310": {
+      "eng_Latn": "MKR WAN 1310",
+      "fra_Latn": "MKR WAN 1310"
+    },
+    "LoRaWAN": {
+      "eng_Latn": "LoRaWAN",
+      "fra_Latn": "LoRaWAN"
+    },
+    "Arduino": {
+      "eng_Latn": "Arduino",
+      "fra_Latn": "Arduino"
+    }
+  }
+}

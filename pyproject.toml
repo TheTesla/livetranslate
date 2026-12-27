@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "livetranslate"
+version = "0.1.0"
+description = "Two-pass live subtitles: streaming fast ASR (word-for-word) + accurate final ASR (per sentence) + NLLB translation"
+requires-python = ">=3.10"
+
+[project.scripts]
+livetranslate = "livetranslate.cli:main"
+livetranslate-file = "livetranslate.cli:main_file"
+
+[tool.setuptools.packages.find]
+include = ["livetranslate*"]
+
+[tool.pytest.ini_options]
+markers = ["real_models: lädt echte Modelle (langsam, GPU)"]

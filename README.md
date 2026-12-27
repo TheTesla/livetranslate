@@ -1,100 +1,123 @@
-# livetranslate
+# LiveTranslate
 
-Echtzeit-Spracherkennung vom Mikrofon mit Whisper — komplett lokal, in einer Datei.
-
-**Neu:** `text_stitch.py` fügt die überlappenden Fenster-Transkripte zu einem
-kontinuierlichen, rückwirkend selbstkorrigierenden Textstrom zusammen
-(Needleman-Wunsch-Alignment + Fuzzy-Ähnlichkeit + ROVER-Mehrheitsvotum).
-Details und Entwicklungsgeschichte: [PROJECT_HISTORY.md](PROJECT_HISTORY.md).
-
-## Prinzip
-
-Drei Threads, entkoppelt über zwei Puffer:
+Zwei-Pass-Live-Untertitel mit Übersetzung, komplett lokal:
 
 ```
-Thread 1: Recorder      Mikrofon (16 kHz mono) → Ringspeicher
-                        (Länge: context_interval Sekunden, gleitend)
-
-Thread 2: Committer     alle update_interval Sekunden:
-                        Snapshot des GESAMTEN Ringspeichers → Queue
-
-Thread 3: Whisper-Worker  holt Snapshots aus der Queue, transkribiert, print
+Mikrofon/Datei (16 kHz mono)
+      │
+      ▼
+Silero-VAD (ONNX, CPU) ── Sprechstart/-ende-Ereignisse
+      │
+      ▼
+Schnelles ASR (faster-whisper small, int8)        ← läuft alle ~0,6 s auf dem
+      │                                             offenen Segment
+      │  stabile Wörter (Prefix-Agreement)
+      ├──→ LIVE-Untertitel: wächst Wort für Wort
+      ├──→ LIVE-Übersetzung: NLLB-600M CT2, entprellt (0,7 s)
+      │
+      ▼
+Segmentierer: Satzende (. ! ? …) ODER Pause ≥ 1 s
+      │  schneidet das Original-Audio des Segments aus
+      ▼
+Langsames, genaueres ASR (faster-whisper medium)
+      │  bekommt nur das fertige Audiosegment
+      ├──→ FINAL-Untertitel: ersetzt die Wort-für-Wort-Zeile satzweise
+      └──→ FINALE Übersetzung pro Zielsprache (+ Glossar protect-and-substitute)
 ```
 
-- **Interleaved:** Die Aufzeichnung läuft parallel zur Erkennung — während
-  Whisper rechnet, geht kein Audio verloren.
-- **Neuester gewinnt:** Ist Whisper langsamer als der Committer-Takt,
-  verdrängt der neueste Snapshot die alten (veraltete Fenster sind für
-  Live-Untertitel irrelevant).
+Die Fehler des schnellen Modells propagieren **nicht** in den finalen Text —
+das große Modell bekommt immer das Original-Audio, nie den Streaming-Text.
+
+## Streaming-STT ohne Übersetzung (`livetranslate.py`)
+
+Eigenständiges Skript (Standard: Cohere Transcribe 2, 24 s Kontext, Update alle 3 s). Der fertige
+Text ist derselbe wie bei einer Datei-Transkription mit `fuse_file.py`. Details:
+[docs/STREAMING.md](docs/STREAMING.md), Modellvergleich: [docs/MODELLE.md](docs/MODELLE.md).
+
+```bash
+.venv/bin/python livetranslate.py                                  # Mikrofon
+.venv/bin/python livetranslate.py --fast                           # geringe Latenz, zweites Modell für die Vorschau
+.venv/bin/python livetranslate.py --rolling                        # Text nach wenigen Sekunden endgültig, etwas ungenauer
+.venv/bin/python livetranslate.py --model large-v3-turbo           # Whisper statt Cohere
+.venv/bin/python fuse_file.py vortrag.wav --out text.txt           # Datei, so schnell wie möglich
+```
 
 ## Installation
 
 ```bash
-git clone https://github.com/TheTesla/livetranslate.git
-cd livetranslate
-
 python3.12 -m venv .venv
-.venv/bin/pip install faster-whisper sounddevice numpy
+.venv/bin/pip install -e .
+# oder ohne Installation:
+.venv/bin/pip install -r requirements.txt
 ```
 
-Für GPU (NVIDIA, CUDA 12): zusätzlich
-
-```bash
-.venv/bin/pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
-```
-
-Das Skript lädt die cu12-Bibliotheken automatisch aus dem venv (siehe
-Preload am Dateianfang). Modelle werden beim ersten Start automatisch
-aus dem HuggingFace-Hub geladen und gecached.
+Beim ersten Start werden geladen: Whisper `small` (~460 MB) und `medium`
+(~1,5 GB) sowie NLLB-600M-CT2-int8 (~600 MB) aus dem HuggingFace-Cache.
 
 ## Nutzung
 
+Mikrofon (Live):
+
 ```bash
-.venv/bin/python livetranslate.py                      # Defaults
-.venv/bin/python livetranslate.py --model small        # schneller
-.venv/bin/python livetranslate.py --model large-v3     # beste Qualität (GPU empfohlen)
-.venv/bin/python livetranslate.py --update 2 --context 15
-.venv/bin/python livetranslate.py --device cpu         # ohne GPU
+.venv/bin/livetranslate                     # config.yaml verwenden
+.venv/bin/livetranslate --targets eng_Latn,fra_Latn --pause 1.0
+.venv/bin/livetranslate --fast-model base --final-model large-v3-turbo   # GPU-Tipp
 ```
 
-Beenden mit **Strg+C**.
+Datei als Live-Stream (Smoke-Test, `--speed 0` = so schnell wie möglich):
 
-## Parameter
-
-| Parameter | Default | Bedeutung |
-|---|---|---|
-| `--update` | `2.0` | Sekunden zwischen zwei Whisper-Läufen (Commit-Takt) |
-| `--context` | `10.0` | Ringpuffer-Länge in Sekunden (wie viel Audio Whisper pro Lauf sieht) |
-| `--model` | `medium` | Whisper-Modellgröße (`tiny`/`base`/`small`/`medium`/`large-v3`) |
-| `--device` | `cuda` | `cuda` oder `cpu` |
-| `--compute` | auto | `int8_float16` (GPU, schnellste), `int8` (CPU), `float16`, `float32` |
+```bash
+.venv/bin/livetranslate-file test.wav --source de --targets eng_Latn
+```
 
 ## Ausgabe
 
-Jeder Whisper-Lauf druckt eine Zeile:
+- Konsole: `[LIVE]`-Zeile wächst wortweise (Quelle + Live-Übersetzung),
+  `[### reason]`-Blöcke sind die finalen Sätze mit Übersetzungen.
+- `out/livetranslate.srt` — finale Quellsprache-Untertitel
+- `out/livetranslate.<ziel>.srt` — finale Untertitel pro Zielsprache
+- `out/transcript.jsonl` — jedes Partial- und Final-Event (für Auswertung)
 
+## Konfiguration (`config.yaml`)
+
+| Schlüssel | Bedeutung | Default |
+|---|---|---|
+| `segmenter.pause_finalize_s` | Pause, die ein Segment abschließt | `1.0` |
+| `segmenter.sentence_finalize` | Satzzeichen schließen sofort ab | `true` |
+| `fast_asr.model` / `final_asr.model` | Modellgrößen | `small` / `medium` |
+| `fast_asr.recompute_interval_s` | Intervall der Partial-Dekodierung | `0.6` |
+| `translation.live_debounce_s` | Mindestabstand Live-Übersetzungen | `0.7` |
+| `languages.source` / `targets` | Quellsprache (ISO) / Ziele (FLORES-200) | `de` / `eng_Latn` |
+
+GPU (RTX 4000): `final_asr: {model: large-v3-turbo, compute_type: float16,
+device: cuda}` und `translation: {compute_type: float16, device: cuda}` —
+dann sind auch `beam_size: 5` im Fast-Pass und kürzere Intervalle machbar.
+
+## Glossar (`glossary.json`)
+
+```json
+{"glossary": {"LoRaWAN": {"eng_Latn": "LoRaWAN"}}}
 ```
-[#001 18:37:21] (1.5s) Das ist ein Test des Mikrofons.
-[#002 18:37:23] (1.6s) und hier kommt der nächste Satz.
+
+Begriffe werden vor der Übersetzung per Platzhalter geschützt und danach
+restauriert, damit NLLB sie nicht zerlegt. Die Begriffe dienen zusätzlich als
+`initial_prompt` für die Whisper-Modelle.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest tests/ -q          # Einheiten + Pipeline-Stubs
+.venv/bin/python -m pytest tests/test_core.py -q   # ohne Modell-Downloads
 ```
 
-- `#NNN` — laufende Nummer
-- Uhrzeit — Druckzeitpunkt
-- `(1.5s)` — Dauer des Whisper-Laufs
-- danach der erkannte Text des letzten `context_interval`-Fensters
+## Architektur-Entscheidungen
 
-## Hardware-Hinweise
-
-- **GPU (getestet: RTX-Turing 4 GB):** `medium` mit `int8_float16` schafft
-  ~0,8–2 s Dekodierzeit pro 10-s-Fenster — passt locker in den 2-s-Takt.
-- **CPU:** `small` mit `int8` empfohlen; `medium` braucht ~2 s pro Lauf
-  (dann `--update` größer wählen, z. B. 4).
-- Mikrofonqualität dominiert: Ein Headset liefert deutlich bessere Ergebnisse
-  als Laptop-Arrays. Bei Halluzinationen auf leisem Signal zuerst den
-  Eingangspegel prüfen (`wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 1.0`).
-
-## Lizenz / Credits
-
-Baut auf [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
-(CTranslate2-Reimplementation von OpenAI Whisper) und
-[Silero/sounddevice](https://python-sounddevice.readthedocs.io/) für Audio-I/O.
+- **Stabile Wörter statt Rohhypothesen:** angezeigt wird nur der Präfix, dem
+  zwei aufeinanderfolgende Dekodierläufe zustimmen (LocalAgreement-Prinzip) —
+  der Untertitel wächst ruhig wortweise statt zu flackern.
+- **Final-Pass asynchron:** das langsame Modell blockiert den Live-Pfad nie;
+  die finale Zeile ersetzt die Live-Zeile, sobald sie da ist.
+- **Audio-Segment statt Text:** der Final-Pass re-dekodiert das Original-Audio
+  des Segments (Satzanfang/-ende aus dem Segmentierer).
+- **Ein Übersetzungsmodell für alle Ziele:** NLLB bekommt die Zielsprache als
+  Decoder-Präfix pro Aufruf — kein Modellwechsel, keine Modellkopien.

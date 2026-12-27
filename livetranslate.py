@@ -1,13 +1,16 @@
 """livetranslate.py — Mikrofon → Whisper → Konsole, in EINER Datei, OHNE Threads.
 
 Prinzip (minimal):
-  - Der Mikrofon-Callback akkumuliert update_interval lange Chunks und wirft
-    sie in eine Queue (der Soundkarten-Puffer überbrückt die Whisper-Zeit).
-  - Die Whisper-Schleife nimmt einen Chunk aus der Queue, hängt ihn ans
-    Ring-Array an und schneidet am Anfang so viel ab, dass die Gesamtlänge
-    genau context_interval beträgt. Dann transkribieren, print.
-  - Kein Lock, kein Worker-Thread, kein Committer — ein einziger
-    Python-Thread zwischen zwei Callbacks.
+  - Der Mikrofon-Callback sammelt update_interval lange Chunks und wirft sie
+    in eine Queue (sie überbrückt die Whisper-Zeit).
+  - Standard (--stitch seek): Das Fenster beginnt am Ende des letzten fertigen
+    Segments und wächst bis context_interval. Dann rechnet Whisper denselben
+    Schritt wie bei einer Datei, der Text ist fertig, das Fenster rückt vor.
+    Siehe seek_stream.py.
+  - --stitch pyramid|text: gleitendes Fenster, überlappende Texte werden
+    zusammengefügt (Vergleichsverfahren, schlechter).
+  - Kein Lock, kein Worker-Thread. (--file nutzt einen Thread als Ersatz für den
+    Mikrofon-Callback.)
 
 Alle Intervalle werden vor dem Start in Sample-Anzahlen umgerechnet und
 angezeigt.
@@ -16,6 +19,8 @@ Aufruf:
   .venv/bin/python livetranslate.py                      # Defaults
   .venv/bin/python livetranslate.py --model medium       # bessere Qualität
   .venv/bin/python livetranslate.py --update 2 --context 15
+  .venv/bin/python livetranslate.py --fuse large-v3,medium@cpu   # mehrere Modelle fusionieren
+  .venv/bin/python livetranslate.py --file testaudio/test2.wav   # Datei in Echtzeit
 
 Beenden mit Strg+C.
 """
@@ -26,6 +31,7 @@ import argparse
 import ctypes
 import glob
 import queue
+import threading
 import time
 from pathlib import Path
 
@@ -40,34 +46,106 @@ for _lib in ("cublas", "cudnn"):
             pass
 
 import numpy as np  # noqa: E402
-import sounddevice as sd  # noqa: E402
 
 from text_stitch import TextStitcher  # noqa: E402
+from fuse import DEFAULT_MODELS, Fusion, FusionWorker, FWord, ModelSpec  # noqa: E402
 from pyramid_stitch import PyramidStitcher  # noqa: E402
+from seek_stream import SeekStreamer  # noqa: E402
+from fast_preview import FastPreview  # noqa: E402
+from rolling import RollingStreamer  # noqa: E402
 
 SAMPLE_RATE = 16000
 
 
+class FileStream:
+    """Datei als Mikrofon-Ersatz: ruft denselben Callback im Echtzeittakt auf."""
+
+    def __init__(self, path: str, speed: float, callback, eof: threading.Event):
+        from tools.audio_io import load_audio
+        self.audio, self.speed = load_audio(path), max(speed, 0.01)
+        self.callback, self.eof = callback, eof
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._play, daemon=True)
+
+    def _play(self) -> None:
+        t0 = time.monotonic()
+        for i in range(0, len(self.audio), 512):
+            wait = t0 + i / SAMPLE_RATE / self.speed - time.monotonic()
+            if self._stop.wait(max(0.0, wait)):
+                break
+            block = self.audio[i:i + 512]
+            self.callback(block[:, None], len(block), None, None)
+        self.eof.set()
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2)
+
+    def close(self) -> None:
+        pass
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mikrofon → Whisper → Konsole")
-    ap.add_argument("--model", default="medium",
-                    help="Whisper-Modell (small/medium/large-v3)")
-    ap.add_argument("--update", type=float, default=2.0,
-                    help="update_interval: Chunk-Länge für die Queue (Sekunden)")
-    ap.add_argument("--context", type=float, default=10.0,
+    ap.add_argument("--model", default=DEFAULT_MODELS,
+                    help="cohere (Cohere Transcribe 2, am genauesten) oder ein "
+                         "Whisper-Modell (small/medium/large-v3-turbo/large-v3)")
+    ap.add_argument("--update", type=float, default=None,
+                    help="update_interval: Chunk-Länge für die Queue (Sekunden; "
+                         "Standard 3, mit --fast 0.5)")
+    ap.add_argument("--fast", action="store_true",
+                    help="geringe Latenz: ein kleines Zweitmodell (Cohere Nano) liefert die "
+                         "Vorschau, der fertige Text bleibt derselbe")
+    ap.add_argument("--context", type=float, default=24.0,
                     help="context_interval: Ring-Array-Länge (Sekunden)")
     ap.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
     ap.add_argument("--compute", default=None,
                     help="int8_float16 (GPU) | int8 (CPU) | float16 | float32")
     ap.add_argument("--raw", action="store_true",
-                    help="rohe Fenstertexte anzeigen statt gestitchtem Strom")
+                    help="rohe Texte gleitender Fenster anzeigen, ohne Zusammenfügen")
     ap.add_argument("--soft-tail", type=int, default=40,
                     help="letzte N Wörter des Stroms bleiben rückwirkend "
                          "korrigierbar (0 = sofort einfrieren; nur --stitch text)")
-    ap.add_argument("--stitch", choices=["pyramid", "text"], default="pyramid",
-                    help="pyramid: Zeitanker, emittierter Text unveränderlich "
-                         "(default) | text: iteratives Alignment mit weicher Zone")
+    ap.add_argument("--stitch", choices=["seek", "pyramid", "text"],
+                    default="seek",
+                    help="seek: Fenster an Segmentgrenzen wie offline (default) | "
+                         "pyramid/text: gleitende Fenster zusammenfügen")
+    ap.add_argument("--fuse", default="",
+                    help="Zusatzmodelle, deren Texte mit --model fusioniert werden: "
+                         "name[@cpu][:compute][:bN][:wGewicht], mit Komma getrennt")
+    ap.add_argument("--weight", type=float, default=1.0, help="Gewicht von --model bei --fuse")
+    ap.add_argument("--rolling", action="store_true",
+                    help="Text schon nach 1-3 s endgültig: gleitende 14-s-Fenster (nur cohere; "
+                         "etwas ungenauer; --update 1 braucht eine schnellere GPU als die T550)")
+    ap.add_argument("--fast-device", default="cuda", choices=["cuda", "igpu", "cpu"],
+                    help="wo das Vorschaumodell von --fast rechnet")
+    ap.add_argument("--file", help="Audiodatei statt Mikrofon, in Echtzeit")
+    ap.add_argument("--speed", type=float, default=1.0,
+                    help="Tempo für --file (1 = Echtzeit)")
+    ap.add_argument("--language", default="de")
+    ap.add_argument("--out", help="fertigen Text am Ende in diese Datei schreiben")
     args = ap.parse_args()
+    if args.update is None:
+        args.update = 0.5 if args.fast else 2.0 if args.rolling else 3.0
+    if args.rolling and (args.model != "cohere" or args.fast or args.fuse or args.raw
+                         or args.stitch != "seek"):
+        ap.error("--rolling geht nur mit --model cohere, ohne --fast, --fuse, --raw und --stitch")
+    if args.rolling and not 0.1 <= args.update <= 5:
+        ap.error("--rolling braucht --update zwischen 0.1 und 5")
+    if args.fast and (args.stitch != "seek" or args.raw or args.fuse):
+        ap.error("--fast geht nur mit --stitch seek, ohne --raw und ohne --fuse")
+    if not 1 <= args.context <= 30 or args.context != int(args.context):
+        ap.error("--context muss ganzzahlig zwischen 1 und 30 liegen (Whisper-Fenster)")
+
+    try:
+        extra = [ModelSpec.parse(m, args.device) for m in args.fuse.split(",") if m]
+    except ValueError as e:
+        ap.error(str(e))
+    if extra and (args.stitch != "seek" or args.raw):
+        ap.error("--fuse geht nur mit --stitch seek und ohne --raw")
 
     compute = args.compute or ("int8_float16" if args.device == "cuda" else "int8")
 
@@ -78,8 +156,21 @@ def main() -> int:
     update_blocks = update_samples // 512          # Mikrofon-Blöcke à 512 Samples
 
     from faster_whisper import WhisperModel
-    print(f"Lade Whisper {args.model} ({args.device}/{compute}) …")
-    model = WhisperModel(args.model, device=args.device, compute_type=compute)
+    seek_mode = args.stitch == "seek" and not args.raw
+    if args.model == "cohere" and not seek_mode:
+        ap.error("--model cohere geht nur mit --stitch seek und ohne --raw")
+    print(f"Lade {args.model} ({args.device}/{compute}) …")
+    if seek_mode:
+        step = ModelSpec(args.model, args.device, compute).step(args.language, args.context)
+    else:
+        model = WhisperModel(args.model, device=args.device, compute_type=compute)
+    extra_steps = []
+    for spec in extra:
+        print(f"Lade Zusatzmodell {spec.name} ({spec.device}/{spec.compute}) …")
+        extra_steps.append(spec.step(args.language, args.context))
+    if args.fast:
+        print("Lade Vorschaumodell cohere-nano …")
+        nano = ModelSpec("cohere-nano", args.fast_device, compute).step(args.language, args.context)
     print(
         f"bereit.\n"
         f"  update_interval : {args.update:.2f} s = {update_samples} Samples "
@@ -90,7 +181,8 @@ def main() -> int:
 
     # ---------------------------------------------------------------- Queue
     # Der Callback sammelt update_interval lange Chunks und wirft sie hier ein.
-    chunk_q: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=8)
+    chunk_q: "queue.Queue[np.ndarray]" = queue.Queue(
+        maxsize=max(8, int(24 / args.update)))     # mindestens 24 s Puffer
 
     pending = []                 # Mikrofon-Blöcke bis zur Chunk-Größe
     pending_samples = 0
@@ -116,12 +208,121 @@ def main() -> int:
             except queue.Full:
                 dropped_chunks += 1   # Whisper hängt → Chunk verwerfen (Zeitlücke)
 
-    stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                            blocksize=512, callback=callback)
+    eof = threading.Event()
+    if args.file:
+        stream = FileStream(args.file, args.speed, callback, eof)
+    else:
+        import sounddevice as sd
+        stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
+                                blocksize=512, callback=callback)
     stream.start()
 
+    if args.stitch == "seek" and not args.raw:
+        streamer = (RollingStreamer(step.decode) if args.rolling
+                    else SeekStreamer(step, args.context))
+        fused_q: "queue.Queue" = queue.Queue()
+        workers = [FusionWorker(k, SeekStreamer(s, args.context), fused_q)
+                   for k, s in enumerate(extra_steps, 1)]
+        fusion = Fusion([args.weight] + [s.weight for s in extra])
+        failed = set()
+        for w in workers:
+            w.start()
+
+        def fuse(new) -> list:
+            """Neue Wörter des Hauptmodells und aller Zusatzmodelle fusionieren."""
+            out = fusion.add(0, [FWord(w.text, w.start, w.end, w.prob) for w in new],
+                             streamer.seek / SAMPLE_RATE)
+            while not fused_q.empty():
+                out += fusion.add(*fused_q.get())
+            return out
+
+        def live_text() -> str:
+            """Vorschau: was das Hauptmodell hinter dem fertigen Text schon hat."""
+            if not workers:
+                return streamer.pending_text()
+            return " ".join([w.text for w in fusion.waiting(0)] + [streamer.pending_text()])
+
+        def feed(chunk) -> None:
+            for w in workers:
+                w.chunks.put(chunk)
+
+        fast = None
+        if args.fast:
+            fast = FastPreview(nano.decode, lambda words: print(
+                f"    Vorschau: {' '.join(w.text for w in words)}", flush=True))
+            fast.start()
+
+        run = 0
+        shown_drops = 0
+        try:
+            while True:
+                try:
+                    chunk = chunk_q.get(timeout=0.2)
+                except queue.Empty:
+                    if eof.is_set() and chunk_q.empty():
+                        break
+                    continue
+                run += 1
+                t0 = time.monotonic()
+                feed(chunk)
+                if fast:
+                    fast.feed(chunk)
+                # Bei Rückstand Vorschau und Nachführen auslassen: fertiger Text geht vor.
+                new = streamer.add_chunk(chunk, preview=not fast and chunk_q.empty(),
+                                         resync=chunk_q.qsize() <= 2)
+                if fast:
+                    fast.committed(streamer.seek)
+                if workers:
+                    new = fuse(new)
+                warn = "".join(f" {s.name}:-{w.lag}" for s, w in zip(extra, workers) if w.lag > 1)
+                for s, w in zip(extra, workers):
+                    if w.error and w.index not in failed:
+                        failed.add(w.index)
+                        warn += f" ⚠ {s.name} ausgefallen: {w.error}"
+                if dropped_chunks > shown_drops:
+                    warn += f" ⚠ {dropped_chunks - shown_drops} Chunks verworfen"
+                    shown_drops = dropped_chunks
+                if fast and fast.error:
+                    warn += f" ⚠ Vorschau ausgefallen: {fast.error}"
+                    fast = None
+                if streamer.replay is not None:
+                    warn += (f" ↻ gleicht Fenstergrenzen an "
+                             f"({streamer.replay / SAMPLE_RATE:.0f}/{streamer.seek / SAMPLE_RATE:.0f}s)")
+                if args.fast and not new and not warn:
+                    continue                # nur die Vorschau hat Neues
+                print(f"[#{run:03d} {time.strftime('%H:%M:%S')}] "
+                      f"({time.monotonic() - t0:.1f}s, Rückstand {chunk_q.qsize()})"
+                      f" +{' '.join(w.text for w in new) or '—'}{warn}")
+                if not args.fast:
+                    print(f"    Vorschau: {live_text()}", flush=True)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            stream.stop()
+            stream.close()
+            if fast:
+                fast.stop()
+        if pending:                         # angefangener Chunk am Stream-Ende
+            rest = np.concatenate(pending)
+            feed(rest)
+            fuse(streamer.add_chunk(rest, preview=False))
+        fuse(streamer.flush())
+        if workers:
+            print("Zusatzmodelle rechnen zu Ende …", flush=True)
+            feed(None)
+            for w in workers:
+                w.join()
+            fuse([])
+            fusion.flush()
+        final = fusion.text if workers else streamer.committed_text
+        print(f"\n    STROM (final): {final}\n— Ende — "
+              f"({dropped_chunks} Chunks verworfen)")
+        if args.out:
+            Path(args.out).write_text(final + "\n", encoding="utf-8")
+        return 0
+
     # ---------------------------------------------------------------- Whisper-Loop
-    # Standard: PyramidStitcher (Zeitanker, emittierter Text ist unveränderlich).
+    # pyramid: Zeitanker, emittierter Text unveränderlich.
     # --stitch text: iterativer Stitcher (weiche Zone mit Rückwirkungskorrektur).
     use_pyramid = args.stitch == "pyramid"
     stitcher = (PyramidStitcher(context_s=args.context, update_s=args.update)
@@ -136,6 +337,8 @@ def main() -> int:
             try:
                 chunk = chunk_q.get(timeout=0.5)
             except queue.Empty:
+                if eof.is_set() and chunk_q.empty():
+                    raise KeyboardInterrupt from None    # Dateiende wie Strg+C
                 continue
 
             # Chunk ans Ring-Array anhängen …
@@ -158,7 +361,7 @@ def main() -> int:
             t0 = time.monotonic()
             segments, _info = model.transcribe(
                 np.ascontiguousarray(ring, dtype=np.float32),
-                language="de",
+                language=args.language,
                 beam_size=5,
                 word_timestamps=use_pyramid,   # Pyramid braucht Wortzeiten
                 condition_on_previous_text=False,
@@ -203,9 +406,11 @@ def main() -> int:
                 if pend:
                     print(f"    pending: {pend}", flush=True)
     except KeyboardInterrupt:
-        if use_pyramid:
-            stitcher.flush()
-            print(f"\n    STROM (final): {stitcher.committed_text}")
+        stitcher.flush()
+        final = stitcher.committed_text if use_pyramid else stitcher.stream_text
+        print(f"\n    STROM (final): {final}")
+        if args.out:
+            Path(args.out).write_text(final + "\n", encoding="utf-8")
         print("— Ende —")
     finally:
         stream.stop()

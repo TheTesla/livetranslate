@@ -1,0 +1,63 @@
+# LiveTranslate configuration
+# All durations in seconds. Language codes: Whisper/ISO 639-1 for ASR,
+# NLLB (FLORES-200) codes for translation targets.
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  block_size: 1024        # samples per callback (~64 ms)
+
+vad:
+  threshold: 0.5          # silero speech probability threshold
+  min_silence_ms: 150     # VAD-internal: wait this long before declaring speech end
+  speech_pad_ms: 30       # pad speech segments by this on each side
+
+segmenter:
+  pause_finalize_s: 1.0   # finalize segment after this much silence (user requirement)
+  sentence_finalize: true # finalize when stable text ends with . ! ? …
+  min_words_sentence: 3   # don't finalize on punctuation before this many words
+  max_segment_s: 30.0     # hard cap: finalize even mid-sentence after this long
+  tail_pad_s: 0.15        # audio padding appended after the last word on finalize
+
+fast_asr:
+  model: small            # tiny|base|small|medium|large-v3-turbo|large-v3 or HF id
+  compute_type: int8_float16  # GPU-Default (schnellste); CPU: int8
+  device: cuda            # cpu (sicher) | auto | cuda
+  cpu_threads: 8
+  beam_size: 5            # 1 (greedy) = schlecht auf Mikrofon-Audio; 5 = GPU-Default
+  recompute_interval_s: 0.6   # min interval between partial re-decodes
+  min_new_audio_s: 0.35   # and only re-decode when this much new audio arrived
+  stability_window: 0.15  # word start may drift this much and still count as stable
+
+final_asr:
+  model: medium           # the slower, more accurate model for sentence re-transcription
+                          # GPU tip: large-v3-turbo with compute_type float16
+  compute_type: int8
+  device: cpu
+  cpu_threads: 8
+  beam_size: 5
+  language_fallback_to_partial: true   # keep partial text if final decode fails/empty
+
+translation:
+  enabled: true
+  model_repo: entai2965/nllb-200-distilled-600M-ctranslate2
+  compute_type: int8
+  device: cpu
+  beam_size: 1
+  max_new_tokens: 256
+  live_debounce_s: 0.7    # min interval between live (partial) translations
+  glossary_file: glossary.json
+
+languages:
+  source: de              # source language (whisper code); used by ASR and NLLB
+  targets:                # NLLB codes, one subtitle/translation track each
+    - eng_Latn
+    # - fra_Latn
+    # - spa_Latn
+
+output:
+  dir: out                # relative to cwd when running
+  srt_source: true        # write final source-language subtitles (satzweise)
+  srt_targets: true       # write one SRT per target language
+  live_srt: true          # write ORIGINAL text live (finals + growing word-by-word line)
+  jsonl_log: true         # append every event (partials + finals) to transcript.jsonl

@@ -1,6 +1,24 @@
-faster-whisper>=1.0
-numpy>=1.26
+# Core ASR (CTranslate2 runtime, no PyTorch needed)
+faster-whisper>=1.1.0
+ctranslate2>=4.0
+
+# Cohere Transcribe 2 (Vulkan/CPU)
+transcribe-cpp>=0.6
+
+# Translation (NLLB tokenizer)
+transformers>=4.40
+sentencepiece>=0.2.0
+
+# VAD (Silero ONNX) + audio I/O
+onnxruntime>=1.17
+silero-vad>=5.1
 sounddevice>=0.4.6
-# GPU (CUDA 12) — nur bei NVIDIA-GPU nötig:
-# nvidia-cublas-cu12
-# nvidia-cudnn-cu12
+soundfile>=0.12
+
+# misc
+numpy>=1.26
+huggingface_hub>=0.23
+pyyaml>=6.0
+
+# dev
+pytest>=8.0
