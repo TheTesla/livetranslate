@@ -10,7 +10,7 @@ late translate"). Code-Kommentare, Doku und Ausgaben sind deutsch.
 | **Streaming-STT** (aktueller Schwerpunkt) | `livetranslate.py` | Cohere Transcribe 2 oder Whisper, `seek_stream.py` |
 | Zwei-Pass-Untertitel + Übersetzung | Paket `livetranslate/` (`cli.py` → `pipeline.py`) | VAD, schnelles + genaues Modell, NLLB; siehe `README.md` |
 
-Beide teilen keinen Code. `livetranslate/stt_stream.py`, `segmenter2.py`, `final_asr.py` und
+Beide teilen nur `livetranslate/translate.py`. `livetranslate/stt_stream.py`, `segmenter2.py`, `final_asr.py` und
 `audio_buffer.py` sind der modulare Zwischenstand der Demos 01–03, `pipeline.py` nutzt sie nicht.
 Achtung Namensgleichheit: `livetranslate.py` (Skript) und `livetranslate/` (Paket).
 `import livetranslate` liefert das Paket.
@@ -22,6 +22,8 @@ Achtung Namensgleichheit: `livetranslate.py` (Skript) und `livetranslate/` (Pake
 - `fast_preview.py`: schnelle Vorschau mit Cohere Nano (`--fast`); Latenz messen: `tools/latency.py`
 - `rolling.py`: schnell endgültiger Text aus gleitenden 14-s-Fenstern (`--rolling`); Logik ohne GPU
   prüfen: `tools/eval_rolling.py`; Kontextbedarf: `tools/context_test.py`
+- `interpret.py`: Übersetzung (NLLB) und Sprachausgabe (Piper) des fertigen Textes (`--translate`,
+  `--speak`), auf der CPU; Übersetzungsqualität: `tools/eval_translate.py`
 - `fuse.py`: Fusion mehrerer Modelle (`--fuse`), Modellangaben (`ModelSpec`); `fuse_file.py`: Datei-Variante
 - `tools/make_fleurs.py`, `error_classes.py`, `oracle.py`, `compare_models.py`: Messen gegen geprüften Text
 - `pyramid_stitch.py`, `text_stitch.py`: Vergleichsverfahren mit gleitenden Fenstern

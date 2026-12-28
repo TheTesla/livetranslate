@@ -102,26 +102,31 @@ class NllbTranslator:
 
     def translate(self, text: str, source: str, target: str) -> str:
         """Translate text; source/target are FLORES-200 codes (e.g. deu_Latn)."""
+        return self.translate_all(text, source, [target])[0]
+
+    def translate_all(self, text: str, source: str, targets: List[str]) -> List[str]:
+        """Same text into several languages in one batch."""
         text = text.strip()
         if not text:
-            return ""
+            return [""] * len(targets)
         self.load()
         protected, restore_map = self.glossary.protect(text)
-        src_tokens = self._tokenizer.convert_ids_to_tokens(
-            self._tokenizer.encode(protected, src_lang=source)
-        )
+        # encode(..., src_lang=...) is silently ignored and marks the text as English.
+        self._tokenizer.src_lang = source
+        src_tokens = self._tokenizer.convert_ids_to_tokens(self._tokenizer.encode(protected))
         results = self._translator.translate_batch(
-            [src_tokens],
-            target_prefix=[[target]],
+            [src_tokens] * len(targets),
+            target_prefix=[[t] for t in targets],
             beam_size=self.beam_size,
             max_decoding_length=self.max_new_tokens,
         )
-        out_tokens = results[0].hypotheses[0][1:]  # drop the target language token
-        out = self._tokenizer.decode(
-            self._tokenizer.convert_tokens_to_ids(out_tokens),
-            skip_special_tokens=True,
-        )
-        return self.glossary.restore(out, restore_map, target).strip()
+        out = []
+        for target, result in zip(targets, results):
+            tokens = result.hypotheses[0][1:]  # drop the target language token
+            line = self._tokenizer.decode(
+                self._tokenizer.convert_tokens_to_ids(tokens), skip_special_tokens=True)
+            out.append(self.glossary.restore(line, restore_map, target).strip())
+        return out
 
 
 def load_glossary_into(translator: NllbTranslator, path: str) -> None:

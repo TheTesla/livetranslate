@@ -21,6 +21,7 @@ Aufruf:
   .venv/bin/python livetranslate.py --update 2 --context 15
   .venv/bin/python livetranslate.py --fuse large-v3,medium@cpu   # mehrere Modelle fusionieren
   .venv/bin/python livetranslate.py --file testaudio/test2.wav   # Datei in Echtzeit
+  .venv/bin/python livetranslate.py --rolling --speak en,es      # übersetzen und vorlesen
 
 Beenden mit Strg+C.
 """
@@ -53,6 +54,7 @@ from pyramid_stitch import PyramidStitcher  # noqa: E402
 from seek_stream import SeekStreamer  # noqa: E402
 from fast_preview import FastPreview  # noqa: E402
 from rolling import RollingStreamer  # noqa: E402
+from interpret import SOURCES, build, parse_targets  # noqa: E402
 
 SAMPLE_RATE = 16000
 
@@ -127,6 +129,12 @@ def main() -> int:
                     help="Tempo für --file (1 = Echtzeit)")
     ap.add_argument("--language", default="de")
     ap.add_argument("--out", help="fertigen Text am Ende in diese Datei schreiben")
+    ap.add_argument("--translate", default="", metavar="en,es",
+                    help="fertigen Text satzweise übersetzen und anzeigen")
+    ap.add_argument("--speak", default="", metavar="en,es",
+                    help="Übersetzung auch vorlesen. Zwei Sprachen auf einem Gerät: links und "
+                         "rechts. en=GERÄT wählt ein Ausgabegerät (Nummer oder Name), "
+                         "en=datei.wav schreibt in eine Datei")
     args = ap.parse_args()
     if args.update is None:
         args.update = 0.5 if args.fast else 2.0 if args.rolling else 3.0
@@ -146,6 +154,15 @@ def main() -> int:
         ap.error(str(e))
     if extra and (args.stitch != "seek" or args.raw):
         ap.error("--fuse geht nur mit --stitch seek und ohne --raw")
+
+    try:
+        targets, speak = parse_targets(args.translate), parse_targets(args.speak)
+    except ValueError as e:
+        ap.error(str(e))
+    if (targets or speak) and (args.stitch != "seek" or args.raw):
+        ap.error("--translate und --speak gehen nur mit --stitch seek und ohne --raw")
+    if (targets or speak) and args.language not in SOURCES:
+        ap.error(f"Übersetzen geht nur aus: {', '.join(SOURCES)}")
 
     compute = args.compute or ("int8_float16" if args.device == "cuda" else "int8")
 
@@ -171,6 +188,18 @@ def main() -> int:
     if args.fast:
         print("Lade Vorschaumodell cohere-nano …")
         nano = ModelSpec("cohere-nano", args.fast_device, compute).step(args.language, args.context)
+    interpreter, sinks, silence = None, [], None
+    if targets or speak:
+        print("Lade Übersetzung" + (" und Stimmen …" if speak else " …"))
+        interpreter, sinks, silence = build(
+            args.language, targets, speak,
+            lambda lang, text: print(f"    {lang.upper()}: {text}", flush=True))
+        for s in sinks:
+            s.start()
+        for t in (interpreter, *interpreter.voices.values()):
+            t.start()
+        if speak and not args.file:
+            print("Hinweis: Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.")
     print(
         f"bereit.\n"
         f"  update_interval : {args.update:.2f} s = {update_samples} Samples "
@@ -254,6 +283,7 @@ def main() -> int:
 
         run = 0
         shown_drops = 0
+        heard = 0                           # Samples seit Beginn: die Uhr der Übersetzung
         try:
             while True:
                 try:
@@ -274,6 +304,11 @@ def main() -> int:
                     fast.committed(streamer.seek)
                 if workers:
                     new = fuse(new)
+                heard += len(chunk)
+                if interpreter:
+                    # Mit --fast kennt das Hauptmodell keine Vorschau: Satz bleibt offen.
+                    interpreter.feed(new, heard / SAMPLE_RATE,
+                                     quiet=not fast and chunk_q.empty() and not live_text())
                 warn = "".join(f" {s.name}:-{w.lag}" for s, w in zip(extra, workers) if w.lag > 1)
                 for s, w in zip(extra, workers):
                     if w.error and w.index not in failed:
@@ -282,6 +317,8 @@ def main() -> int:
                 if dropped_chunks > shown_drops:
                     warn += f" ⚠ {dropped_chunks - shown_drops} Chunks verworfen"
                     shown_drops = dropped_chunks
+                if interpreter:
+                    warn += interpreter.problems()
                 if fast and fast.error:
                     warn += f" ⚠ Vorschau ausgefallen: {fast.error}"
                     fast = None
@@ -296,29 +333,48 @@ def main() -> int:
                 if not args.fast:
                     print(f"    Vorschau: {live_text()}", flush=True)
         except KeyboardInterrupt:
-            pass
+            if silence:
+                silence.set()               # Strg+C: nicht mehr zu Ende vorlesen
         finally:
             stream.stop()
             stream.close()
             if fast:
                 fast.stop()
+        def finished(new) -> list:
+            return fuse(new) if workers else list(new)
+
+        tail = []
         if pending:                         # angefangener Chunk am Stream-Ende
             rest = np.concatenate(pending)
             feed(rest)
-            fuse(streamer.add_chunk(rest, preview=False))
-        fuse(streamer.flush())
+            tail += finished(streamer.add_chunk(rest, preview=False))
+        tail += finished(streamer.flush())
         if workers:
             print("Zusatzmodelle rechnen zu Ende …", flush=True)
             feed(None)
             for w in workers:
                 w.join()
-            fuse([])
-            fusion.flush()
+            tail += fuse([])
+            tail += fusion.flush()
         final = fusion.text if workers else streamer.committed_text
         print(f"\n    STROM (final): {final}\n— Ende — "
               f"({dropped_chunks} Chunks verworfen)")
         if args.out:
             Path(args.out).write_text(final + "\n", encoding="utf-8")
+        if interpreter:
+            interpreter.feed(tail, heard / SAMPLE_RATE)
+            try:
+                interpreter.finish()
+            except KeyboardInterrupt:
+                silence.set()
+            print(interpreter.problems(), end="")
+            for s in sinks:
+                s.stop()
+            if args.out:
+                for lang, lines in interpreter.lines.items():
+                    out = Path(args.out)
+                    out.with_name(f"{out.stem}.{lang}{out.suffix or '.txt'}").write_text(
+                        "\n".join(lines) + "\n", encoding="utf-8")
         return 0
 
     # ---------------------------------------------------------------- Whisper-Loop

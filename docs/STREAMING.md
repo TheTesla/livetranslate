@@ -91,6 +91,31 @@ Fenstern): Cohere braucht Vorgeschichte, aber kaum Zukunft.
 - Falle: Vor Pausen verschiebt Cohere die Zeit des letzten Wortes um bis zu mehrere Sekunden, und
   Zusammensetzungen wechseln die Schreibweise ("Cheops" / "Cheops-Pyramide"). Beides ergab Doppler.
 
+## Übersetzen und Vorlesen: `--translate`, `--speak`
+
+`interpret.py` schneidet den fertigen Text in Sätze, übersetzt sie mit NLLB-200 600M und liest sie mit
+Piper vor. Beides rechnet auf der CPU. Zwei Sprachen auf einem Gerät kommen links und rechts.
+
+- Ein Satz endet an `. ! ?` (nicht nach Abkürzungen), nach 2 s Pause oder nach 30 Wörtern. Füllwörter
+  ("äh", "ähm") werden vor dem Übersetzen entfernt.
+- Bei Rückstand spricht die Stimme 1,2- bis 1,4-mal so schnell. Es wird kein Satz ausgelassen.
+- Mit `--rolling` benutzen: Im Standard ist der Text erst nach 20-23 s endgültig.
+- Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
+
+chrF gegen FLEURS (80 Sätze aus `tune`, höher ist besser, `tools/eval_translate.py`):
+
+| | Englisch | Spanisch | CPU je Satz, beide Sprachen |
+|---|---|---|---|
+| Quellsprache falsch markiert (Fehler bis 28.12.2026, 40 Sätze) | 40,7 | 33,2 | |
+| **Beam 1 (Standard)** | **66,1** | **50,1** | 1,3 s |
+| Beam 2 | 66,1 | 50,9 | 1,5 s |
+
+Der Fehler lag in `livetranslate/translate.py`: `encode(..., src_lang=...)` wird vom Tokenizer
+ignoriert, deutscher Text ging als Englisch ins Modell. Er betraf auch die Zwei-Pass-Untertitel.
+
+Grenze: Freie Rede mit langen, verschachtelten Sätzen übersetzt NLLB 600M holprig und manchmal falsch.
+Lizenz: NLLB ist nur für nichtkommerzielle Nutzung frei (CC-BY-NC 4.0).
+
 ## Messwerte Whisper
 
 Vortrag, 33 min, large-v3-turbo int8_float16, Beam 5, Update 3 s, Kontext 24 s. Referenz ist

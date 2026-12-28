@@ -9,6 +9,9 @@ transcribe-cpp>=0.6
 transformers>=4.40
 sentencepiece>=0.2.0
 
+# Sprachausgabe (Piper, GPL-3.0)
+piper-tts>=1.9
+
 # VAD (Silero ONNX) + audio I/O
 onnxruntime>=1.17
 silero-vad>=5.1

@@ -38,6 +38,9 @@ Text ist derselbe wie bei einer Datei-Transkription mit `fuse_file.py`. Details:
 .venv/bin/python livetranslate.py                                  # Mikrofon
 .venv/bin/python livetranslate.py --fast                           # geringe Latenz, zweites Modell für die Vorschau
 .venv/bin/python livetranslate.py --rolling                        # Text nach wenigen Sekunden endgültig, etwas ungenauer
+.venv/bin/python livetranslate.py --rolling --speak en,es          # dazu Übersetzung, vorgelesen: Englisch links, Spanisch rechts
+.venv/bin/python livetranslate.py --rolling --translate en,es      # Übersetzung nur als Text
+.venv/bin/python livetranslate.py --rolling --speak en=5,es=7      # je Sprache ein Ausgabegerät (Nummern: python -m sounddevice)
 .venv/bin/python livetranslate.py --model large-v3-turbo           # Whisper statt Cohere
 .venv/bin/python fuse_file.py vortrag.wav --out text.txt           # Datei, so schnell wie möglich
 ```
