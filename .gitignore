@@ -10,3 +10,7 @@ out_demo/
 .pytest_cache/
 *.egg-info/
 .claude/
+# nur lokal: private Transkripte und Wegwerf-Skripte
+energietag*.txt
+transkriptenergietag.txt
+debug_*.py

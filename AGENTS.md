@@ -67,4 +67,5 @@ Konzept, Messwerte und Fallstricke: `docs/STREAMING.md`; Modellwahl: `docs/MODEL
   installierten PyAV-Version (`metadata_errors`).
 - `seek_stream.decode_step` greift in Interna von faster-whisper 1.2.1 ein. Nach einem Update
   `bench_live.py` laufen lassen.
-- Kein Git-Repository: vor größeren Umbauten Sicherung anlegen.
+- Git: gearbeitet wird direkt in diesem Repository. `.venv`, `models`, `testaudio`, `bench_stream` und private
+  Transkripte liegen nur lokal (`.gitignore`), sie sind also nicht über Git gesichert.
