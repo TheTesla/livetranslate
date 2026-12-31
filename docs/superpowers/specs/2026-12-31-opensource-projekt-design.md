@@ -7,7 +7,7 @@ live mitschreiben, übersetzen und vorlesen lassen kann: über Kommandozeile, We
 Alles rechnet lokal.
 
 **Vorgabe des Auftraggebers:** WebUI und GUI sind hauptsächlich für die Person am Rechner. Eine Seite für
-Zuhörer gibt es nur als Option/Plugin. Übersetzungsmodelle müssen auch kommerziell nutzbar sein.
+Zuhörer gibt es nur als Option/Plugin. Eine Glossarfunktion ist gewünscht. Übersetzungsmodelle müssen auch kommerziell nutzbar sein.
 
 ## Ziele
 
@@ -45,6 +45,7 @@ livetranslate/
   translate/  Schnittstelle Translator, Opus-MT (Standard), weitere Modelle, Glossar
   speech.py   Satzschnitt, Stimmen, Ausgabegeräte (aus interpret.py)
   session.py  Einstellungen + Session: start(), stop(), Ereignisse
+  glossary.py Glossar: Hörvarianten, Platzhalter, Laden und Speichern
   export.py   Text und SRT
   cli.py      Kommandozeile
   web/        Server + statische Seite (ohne Build-Schritt, ohne CDN)
@@ -65,7 +66,7 @@ Die Zeit kommt weiter aus der Sample-Zahl.
 │ Quelle [Mikrofon ▾]  Verfahren [Schnell endgültig ▾]     │
 │ Übersetzen [x] Englisch  [x] Spanisch                    │
 │ Vorlesen   [x] Englisch → [Kopfhörer ▾]  [ ] Spanisch    │
-│ [ Stopp ]                         [Text] [SRT] speichern │
+│ [ Stopp ]   [Glossar …]           [Text] [SRT] speichern │
 ├──────────────────────────────┬───────────────────────────┤
 │ Deutsch                      │ Englisch | Spanisch       │
 │ Das sind zwei Effekte …      │ These are two effects …   │
@@ -94,6 +95,25 @@ eingefügt, nie als HTML. Dateien wählt man per Hochladen, Serverpfade nimmt di
 Standard wird das Modell, das bei der Messung vom 31.12.2026 auf `fleurs_tune` und freier Rede am besten
 abschneidet, unter kommerziell nutzbarer Lizenz. NLLB bleibt wählbar, mit Hinweis auf CC-BY-NC.
 Piper (GPL-3.0) ist nur über den Zusatz `[speech]` dabei und wird in `THIRD_PARTY.md` genannt.
+
+## Glossar
+
+Ein Eintrag hat einen Begriff, beliebig viele **Hörvarianten** und je Zielsprache eine feste Übersetzung:
+
+```json
+{"term": "LoRaWAN", "heard": ["Lora WAN", "Lohra-Wahn"], "translations": {"en": "LoRaWAN", "es": "LoRaWAN"}}
+```
+
+- **Hörvarianten** werden nur im fertigen Text und als ganze Wörter durch den Begriff ersetzt, bevor er angezeigt
+  und übersetzt wird. Cohere nimmt keine Vokabularliste an (`docs/MODELLE.md`), deshalb geschieht es danach.
+  Ohne Einträge bleibt der Text bitgleich. Das Original wird für die Prüfung mitgeführt.
+- **Übersetzung:** Der Begriff geht als Platzhalter ins Modell und wird danach eingesetzt. Fehlt die Übersetzung
+  für eine Sprache, bleibt der Begriff unverändert stehen.
+- **Platzhalterform je Modell.** Die bisherige Form `⟦G0⟧` überlebt Opus-MT in 0 von 8 Sätzen, `XG0` in 8 von 8
+  (Englisch und Spanisch, gemessen 31.12.2026). Fehlt ein Platzhalter in der Ausgabe, wird der Satz ohne Glossar neu
+  übersetzt und eine Warnung gemeldet, statt „XG0" vorzulesen.
+- **Bearbeiten** auf der Bedienseite als Tabelle, Änderungen gelten ab dem nächsten Satz. Import und Export als CSV.
+- Das alte Format von `glossary.json` (FLORES-Codes) wird weiter gelesen.
 
 ## Prüfung
 
