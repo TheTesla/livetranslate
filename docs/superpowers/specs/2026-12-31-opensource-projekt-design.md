@@ -1,0 +1,109 @@
+# LiveTranslate als Open-Source-Projekt: Entwurf
+
+## Wozu
+
+Aus dem Versuchsprojekt wird ein installierbares Programm, mit dem eine Person einen deutschen Vortrag
+live mitschreiben, übersetzen und vorlesen lassen kann: über Kommandozeile, WebUI oder Desktop-Fenster.
+Alles rechnet lokal.
+
+**Vorgabe des Auftraggebers:** WebUI und GUI sind hauptsächlich für die Person am Rechner. Eine Seite für
+Zuhörer gibt es nur als Option/Plugin. Übersetzungsmodelle müssen auch kommerziell nutzbar sein.
+
+## Ziele
+
+- Ein Programm, ein Name: `livetranslate` (Kommandozeile), `livetranslate file`, `livetranslate web`, `livetranslate gui`.
+- `pip install .` genügt für die Erkennung; Zusätze: `[translate]`, `[speech]`, `[web]`, `[gui]`, `[all]`.
+- Der fertige Text bleibt live und offline bitgleich (Cohere, ganzer Vortrag, `docs/STREAMING.md`).
+- Lizenz Apache-2.0, README deutsch und englisch, automatische Tests ohne GPU auf GitHub.
+
+## Nicht-Ziele
+
+Cloud-Dienst, Benutzerkonten, Betrieb im offenen Internet, fertige Installer, PyPI-Veröffentlichung,
+neue Erkennungsverfahren.
+
+## Was ein Fehlschlag wäre
+
+- Schlechterer oder anderer Text als vor dem Umbau.
+- Eine Bedienseite, die andere im WLAN ohne Absicht erreichen oder steuern können.
+- Erfundene Sätze, die vorgelesen werden (NLLB, gemessen am 31.12.2026).
+- Drei Oberflächen, die auseinanderlaufen.
+
+## Geprüfte Wege
+
+| Weg | Abwägung |
+|---|---|
+| **Ein Kern, eine Weboberfläche, GUI = dieselbe im eigenen Fenster** (gewählt) | nur eine Oberfläche zu pflegen; GUI braucht pywebview |
+| Eigene Qt-GUI plus WebUI | nativer, aber alles doppelt, große Abhängigkeit |
+| Gradio/Streamlit | schnell gebaut, aber schlecht für laufenden Text, Zuhörerseite kaum trennbar |
+
+## Aufbau
+
+```
+livetranslate/
+  asr/        seek_stream, cohere_step, rolling, fast_preview, fuse   (nur verschoben)
+  audio.py    Mikrofon, Datei in Echtzeit, Geräteliste, Datei laden
+  translate/  Schnittstelle Translator, Opus-MT (Standard), weitere Modelle, Glossar
+  speech.py   Satzschnitt, Stimmen, Ausgabegeräte (aus interpret.py)
+  session.py  Einstellungen + Session: start(), stop(), Ereignisse
+  export.py   Text und SRT
+  cli.py      Kommandozeile
+  web/        Server + statische Seite (ohne Build-Schritt, ohne CDN)
+  gui.py      Fenster um dieselbe Seite
+  plugins/audience/   Zuhörerseite
+tools/        Messwerkzeuge, dazu die alten Vergleichsverfahren; nicht im Paket
+```
+
+**Session** ist die einzige Stelle, die Erkennung, Übersetzung und Stimme verbindet. Sie meldet
+Ereignisse: `state`, `preview`, `final`, `translation`, `audio`, `warning`, `error`. Kommandozeile,
+Web, GUI und Plugins lesen nur diese Ereignisse. Es läuft höchstens eine Session gleichzeitig.
+Die Zeit kommt weiter aus der Sample-Zahl.
+
+## Bedienseite
+
+```
+┌ LiveTranslate ───────────────────────── ● läuft 00:12:41 ┐
+│ Quelle [Mikrofon ▾]  Verfahren [Schnell endgültig ▾]     │
+│ Übersetzen [x] Englisch  [x] Spanisch                    │
+│ Vorlesen   [x] Englisch → [Kopfhörer ▾]  [ ] Spanisch    │
+│ [ Stopp ]                         [Text] [SRT] speichern │
+├──────────────────────────────┬───────────────────────────┤
+│ Deutsch                      │ Englisch | Spanisch       │
+│ Das sind zwei Effekte …      │ These are two effects …   │
+│ (grau: Vorschau)             │                           │
+├──────────────────────────────┴───────────────────────────┤
+│ ⚠ 2 Chunks verworfen: 6 s Audio fehlen                   │
+└──────────────────────────────────────────────────────────┘
+```
+
+Das Mikrofon wird am Rechner aufgenommen, nicht im Browser. Neu geladene Seiten zeigen den bisherigen Text.
+
+## Plugin für Zuhörer
+
+- Aus, solange es nicht mit `livetranslate web --audience` oder dem Schalter auf der Bedienseite an ist.
+- Eigener Server auf eigenem Port. Nur dieser ist im WLAN erreichbar, die Bedienseite bleibt auf `127.0.0.1`.
+- Sprache wählen, mitlesen, Ton satzweise im Browser hören; QR-Code auf der Bedienseite. Keine Steuerung.
+- Plugins melden sich über die Entry-Point-Gruppe `livetranslate.plugins` an, Fremde können also eigene schreiben.
+
+## Sicherheit
+
+Bedienserver prüft `Host` und `Origin` (gegen fremde Webseiten im selben Browser). Texte werden nur als Text
+eingefügt, nie als HTML. Dateien wählt man per Hochladen, Serverpfade nimmt die Weboberfläche nicht an.
+
+## Übersetzung
+
+Standard wird das Modell, das bei der Messung vom 31.12.2026 auf `fleurs_tune` und freier Rede am besten
+abschneidet, unter kommerziell nutzbarer Lizenz. NLLB bleibt wählbar, mit Hinweis auf CC-BY-NC.
+Piper (GPL-3.0) ist nur über den Zusatz `[speech]` dabei und wird in `THIRD_PARTY.md` genannt.
+
+## Prüfung
+
+- Unit-Tests ohne GPU, Session mit Attrappen, Webserver mit Testclient, Seite einmal im Browser.
+- Nach dem Verschieben: `fuse_file`- und Live-Ausgabe des ganzen Vortrags bitgleich mit dem Stand davor.
+- `tests/test_e2e_real.py` wird auf die neue Session umgestellt.
+
+## Vom Umsetzer entschieden (bitte beim Lesen prüfen)
+
+- Zwei-Pass-Untertitel (`pipeline.py` usw.), `demos/`, `test_all.py`, `compare_quality.py` entfallen, sie bleiben in der Git-Historie.
+- `pyramid`/`text`/`--raw` verschwinden aus dem Programm, die Dateien wandern nach `tools/compare/`.
+- Server: Starlette + uvicorn. Fenster: pywebview. Python ab 3.10.
+- Veröffentlichen (Push, Release) geschieht nur nach ausdrücklicher Zustimmung.
