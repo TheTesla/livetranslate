@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ein installierbares Programm `livetranslate` mit Kommandozeile, WebUI, optionalem Fenster, Glossar und Zuhörer-Plugin.
+**Goal:** Ein installierbares Programm `livetranslate` mit Kommandozeile, WebUI, optionalem Fenster, Glossar und Plugins für Zuhörer und Songs.
 
 **Architecture:** Eine `Session` verbindet Erkennung, Glossar, Übersetzung und Stimme und meldet Ereignisse. Kommandozeile, Webserver, Fenster und Plugins lesen nur diese Ereignisse. Die Erkennungsmodule werden verschoben, nicht verändert.
 
@@ -109,9 +109,10 @@
 - `Settings` (dataclass): `mode: "accurate"|"fast"|"rolling"`, `model="cohere"`, `device="cuda"`, `language="de"`, `update: float|None`, `context=24.0`, `source: str|None` (Datei, sonst Mikrofon), `mic: int|None`, `speed=1.0`, `translate: list[str]`, `translator="opus"`, `speak: dict[str, str]`, `fuse=""`, `weight=1.0`; `validate()` wirft `ValueError` mit deutschem Text
 - `Event(kind, data: dict)`, `kind` ∈ `state, preview, final, translation, audio, warning, error`; `state` ∈ `loading, running, stopping, stopped`
 - `Session(settings, glossary, factory=ModelFactory())`: `start()`, `stop(drain: bool = True)`, `subscribe(callback) -> unsubscribe`, `lines: list[Line]`, `state: str`
+- `Session.tap(callback) -> untap`, `Session.hold: bool`; `mode` kennt zusätzlich `"listen"` (nur Ton)
 - `ModelFactory`: `streamer(settings)`, `preview(settings)`, `translator(settings)`, `tts(lang)`; Tests setzen Attrappen ein
 
-- [ ] Tests mit Attrappen: `test_events_in_order_for_a_file`, `test_final_text_equals_streamer_text`, `test_dropped_chunks_raise_warning_with_seconds`, `test_microphone_failure_reports_error_and_session_can_restart`, `test_stop_without_drain_silences_speech`, `test_slow_subscriber_does_not_block_recognition`, `test_one_failed_sentence_does_not_stop_the_rest`
+- [ ] Tests mit Attrappen: `test_events_in_order_for_a_file`, `test_final_text_equals_streamer_text`, `test_dropped_chunks_raise_warning_with_seconds`, `test_microphone_failure_reports_error_and_session_can_restart`, `test_stop_without_drain_silences_speech`, `test_slow_subscriber_does_not_block_recognition`, `test_one_failed_sentence_does_not_stop_the_rest`, `test_hold_feeds_silence_and_keeps_time`
 - [ ] Ablauf aus `livetranslate.py` (Schleife ab `chunk_q`) übernehmen, Rückstandsregeln unverändert (`preview` nur bei leerer Queue, `resync` bei höchstens 2)
 - [ ] Tests grün, Commit
 
@@ -159,7 +160,20 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Tests: `test_not_loaded_unless_enabled`, `test_has_no_control_routes` (`/api/start` → 404), `test_sleeping_listener_does_not_block_others`, `test_operator_stays_on_localhost_with_audience_on`, `test_broken_plugin_does_not_stop_the_web_ui`
 - [ ] Umsetzen; mit Handybreite im Browser prüfen; Commit
 
-### Aufgabe 11: Projektdateien
+### Aufgabe 11: Plugin für Songs
+
+**Files:** Create `livetranslate/plugins/songs/{__init__,lyrics,follower,server}.py`, `.../static/{index.html,app.js,style.css}`, `tools/eval_songs.py`; Test `tests/test_songs.py`
+
+**Interfaces:**
+- Consumes: `Session.tap(callback) -> untap` (jeder Chunk als float32), `Session.hold: bool` (Erkennung bekommt Stille), `Settings.mode="listen"` (nur Ton, keine Erkennung); alle drei in Aufgabe 6
+- Produces: `Song(title, stanzas: list[Stanza])`, `Stanza(name, lang, lines: list[str])`, `parse(text) -> Song`; `Follower(song)`: `hear(words: list[str]) -> Position | None`, `move(lines: int)`, `goto(line: int)`, `auto: bool`; `Position(stanza: int, line: int, confidence: float)`
+
+- [ ] Tests lyrics: `test_blank_line_splits_stanzas`, `test_empty_named_chorus_repeats_first_one`, `test_language_is_guessed_per_stanza`
+- [ ] Tests follower: `test_follows_song_in_three_languages`, `test_half_of_the_words_missing`, `test_repeated_chorus_takes_the_next_one`, `test_unrelated_speech_does_not_move`, `test_jump_back_needs_several_words`, `test_manual_move_wins_over_hearing`, `test_skipped_stanza_is_found_again`
+- [ ] Umsetzen; `tools/eval_songs.py AUDIO TEXT` misst Anteil der Zeit auf der richtigen Zeile, mit vorgelesenem und, soweit frei verfügbar, gesungenem Material
+- [ ] Seite im Browser prüfen, Pfeiltasten, beide Anzeigearten; Commit
+
+### Aufgabe 12: Projektdateien
 
 **Files:** Create `README.md` (deutsch, neu), `README.en.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `docs/PLUGINS.md`, `.github/workflows/ci.yml`, `.github/ISSUE_TEMPLATE/bug.yml`; Modify `AGENTS.md`, `docs/STREAMING.md`, `docs/MODELLE.md`; Move `PROJECT_HISTORY.md` → `docs/`
 
@@ -168,7 +182,7 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Messwerte nachtragen: Cohere bitgleich über 33 min, Übersetzungsvergleich, Platzhaltertest
 - [ ] Alle Befehle aus der README einmal in frischem venv ausführen; Commit
 
-### Aufgabe 12: Abnahme
+### Aufgabe 13: Abnahme
 
 - [ ] Live-Lauf des ganzen Vortrags mit `--speed 2` ohne verworfene Chunks, `cmp` gegen die Referenz: keine Ausgabe
 - [ ] `tests/test_e2e_real.py` auf die Session umgestellt und grün

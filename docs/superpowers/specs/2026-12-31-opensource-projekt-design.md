@@ -85,6 +85,25 @@ Das Mikrofon wird am Rechner aufgenommen, nicht im Browser. Neu geladene Seiten 
 - Sprache wählen, mitlesen, Ton satzweise im Browser hören; QR-Code auf der Bedienseite. Keine Steuerung.
 - Plugins melden sich über die Entry-Point-Gruppe `livetranslate.plugins` an, Fremde können also eigene schreiben.
 
+## Plugin für Songs
+
+Zeigt Liedtexte auf einer eigenen Seite (Beamer, zweiter Bildschirm) und folgt dem Gesang.
+
+**Vorgabe des Auftraggebers:** Eingang ist eine einzelne Stimme oder die Gemeinde, am Mischpult einstellbar, ohne Band.
+Songs sind deutsch, englisch, spanisch, auch mit Strophen in wechselnden Sprachen.
+
+- **Texte:** Textdatei oder Einfügen; Leerzeile trennt Strophen, `[Refrain]` benennt sie und wiederholt sie, wenn darunter
+  nichts steht. Setliste, lokal gespeichert. Es werden keine Liedtexte mitgeliefert.
+- **Hören:** Cohere Nano über gleitende 6 s, etwa jede Sekunde. Die Sprache muss nicht eingestellt werden: Beide
+  Cohere-Modelle lieferten im Test für Deutsch, Englisch und Spanisch mit jeder Spracheinstellung praktisch denselben Text
+  (31.12.2026, gesprochen). Am Sprachwechsel fehlen einige Wörter, das Verfolgen muss Lücken aushalten.
+- **Verfolgen:** unscharfer Abgleich der gehörten Wörter mit dem Text. Weiter geht es bevorzugt vorwärts; ein Sprung braucht
+  mehrere eindeutige Wörter; bei Gleichstand (Refrain) gewinnt die nächste Stelle vorwärts; ohne Treffer bleibt die Anzeige stehen.
+- **Anzeige:** aktuelle Zeile hervorgehoben, wahlweise scrollend oder strophenweise, große Schrift.
+- **Handbetrieb:** Pfeiltasten und "Automatik aus" gehen immer.
+- Während ein Song läuft, bekommt die Vortragserkennung Stille statt Ton. So wird nichts übersetzt, und die Zeit stimmt weiter.
+- Unsicher bis zu einer echten Aufnahme: wie gut Gesang erkannt wird.
+
 ## Sicherheit
 
 Bedienserver prüft `Host` und `Origin` (gegen fremde Webseiten im selben Browser). Texte werden nur als Text
