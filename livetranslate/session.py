@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from livetranslate import download, translate
+from livetranslate import download, langid, translate
 from livetranslate.asr.fast_preview import FastPreview
 from livetranslate.asr.fuse import Fusion, FusionWorker, FWord, ModelSpec
 from livetranslate.asr.rolling import RollingStreamer
@@ -53,7 +53,7 @@ class Settings:
     device: str = "cuda"
     compute: str | None = None
     fast_device: str = "cuda"
-    language: str = "de"
+    language: str = "de"            # "auto": je Satz erkennen
     update: float | None = None     # Takt; None: passend zum Verfahren
     context: float = 24.0
     source: str | None = None       # Audiodatei; None: Mikrofon
@@ -72,6 +72,10 @@ class Settings:
     @property
     def targets(self) -> list[str]:
         return list(dict.fromkeys([*self.translate, *self.speak]))
+
+    @property
+    def sources(self) -> list[str]:
+        return translate.sources(self.language)
 
     def spec(self) -> ModelSpec:
         return ModelSpec(self.model, self.device,
@@ -95,6 +99,8 @@ class Settings:
             raise ValueError("speed muss größer als 0 sein")
         if bad := [k for k in self.speak if k not in VOICES]:
             raise ValueError(f"Keine Stimme für {', '.join(bad)}; möglich: {', '.join(VOICES)}")
+        if self.language == translate.AUTO and (self.model != "cohere" or self.fuse):
+            raise ValueError("Die Sprache automatisch erkennen kann nur das Modell cohere ohne fuse")
         possible = translate.targets_for(self.translator, self.language)
         if bad := [k for k in self.targets if k not in possible]:
             raise ValueError(f"{self.translator} übersetzt nicht von {self.language} nach {', '.join(bad)}; "
@@ -133,7 +139,7 @@ class ModelFactory:
         return [(spec, self._step(spec, s)) for spec in s.extra()]
 
     def translator(self, s: Settings, targets: list[str]):
-        return translate.create(s.translator, s.language, targets)
+        return translate.create(s.translator, s.sources, targets)
 
     def tts(self, lang: str):
         if f"tts-{lang}" not in self._models:
@@ -245,10 +251,12 @@ class Session:
     def _load(self) -> None:
         s = self.settings
         self._streamer, self._nano, self._extra = None, None, []
-        self._corrector, self._translator = self.glossary.corrector(), None
+        self._corrector, self._translator, self._detect = self.glossary.corrector(), None, None
         if s.mode == "listen":
             return
         # Übersetzung und Stimmen zuerst: Fehlt etwas, steht es fest, bevor das große Modell lädt.
+        if s.targets and s.language == translate.AUTO:
+            self._detect = langid.Detector()
         if s.targets:
             self._emit("progress", text="Lade Übersetzung …")
             self._translator = GlossaryTranslator(self.factory.translator(s, s.targets), self.glossary,
@@ -433,10 +441,11 @@ class Session:
         for sentence in done:
             self.lines.append(Line(sentence.start, sentence.end, sentence.text))
             index = len(self.lines) - 1
-            self._emit("line", line=index, start=sentence.start, end=sentence.end, text=sentence.text,
+            language = self._detect(sentence.clean) if self._detect else self.settings.language
+            self._emit("line", line=index, language=language, start=sentence.start, end=sentence.end, text=sentence.text,
                        open=self.open_text if sentence is done[-1] else "")
             if self._sentences is not None and sentence.clean:
-                self._sentences.put((index, sentence.clean))
+                self._sentences.put((index, sentence.clean, language))
 
     def _show(self, text: str) -> None:
         if text != self.preview_text:
@@ -468,16 +477,16 @@ class Session:
     def _translate(self) -> None:
         targets = self.settings.targets
         while (item := self._sentences.get()) is not None:
-            index, sentence = item
+            index, sentence, source = item
             try:
-                texts = self._translator.translate(sentence, targets)
+                texts = translate.into(self._translator, sentence, source, targets)
             except Exception as e:      # ein Satz fehlt, der nächste geht weiter
                 self._emit("warning", text=f"Übersetzung: {type(e).__name__}: {e}")
                 continue
-            for lang, text in zip(targets, texts):
+            for lang, text in texts.items():
                 self.lines[index].translations[lang] = text
                 self._emit("translation", line=index, lang=lang, text=text)
-                if lang in self._voices and text and not self._silence.is_set():
+                if lang in self._voices and lang != source and text and not self._silence.is_set():
                     self._voices[lang].say(index, text)
 
     def _finish_speech(self) -> None:

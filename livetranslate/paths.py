@@ -28,6 +28,13 @@ def data_dir() -> Path:
     return Path.home() / ".local" / "share" / "livetranslate" / "mitschriften"
 
 
+def projects_dir() -> Path:
+    """Projekte mit Ton und Text. Sichtbar im Benutzerordner, weil man die Dateien weiterverwenden will."""
+    if env := os.environ.get("LIVETRANSLATE_PROJECTS"):
+        return Path(env)
+    return Path.home() / "LiveTranslate"
+
+
 def source_url() -> str:
     """Quelltext dieser Fassung (AGPL §13). Wer eine geänderte Fassung anbietet, setzt die Variable."""
     return os.environ.get("LIVETRANSLATE_SOURCE_URL") or "https://github.com/TheTesla/livetranslate"

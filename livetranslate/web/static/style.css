@@ -94,3 +94,5 @@ td { padding: .2rem .3rem; }
   #to-end { position: fixed; }
 }
 #ended { padding: 3rem 1.4rem; }
+
+.said { font-size: .7em; font-weight: 600; opacity: .6; margin-right: .5em; }

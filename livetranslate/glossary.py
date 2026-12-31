@@ -174,13 +174,13 @@ class GlossaryTranslator:
     def load(self) -> None:
         self.inner.load()
 
-    def translate(self, text: str, targets: list[str]) -> list[str]:
+    def translate(self, text: str, source: str, targets: list[str]) -> list[str]:
         hidden, used = self.glossary.protect(text, self.placeholder)
-        raw = self.inner.translate(hidden, targets)
+        raw = self.inner.translate(hidden, source, targets)
         out = [self.glossary.restore(t, used, lang) for t, lang in zip(raw, targets)]
         if lost := [lang for t, lang in zip(out, targets) if t is None]:
             terms = ", ".join(dict.fromkeys(e.term for e in used.values()))
             self.warn(f"Glossar für {terms} in einem Satz nicht anwendbar ({', '.join(lost)})")
-            plain = dict(zip(lost, self.inner.translate(text, lost)))
+            plain = dict(zip(lost, self.inner.translate(text, source, lost)))
             out = [plain[lang] if t is None else t for t, lang in zip(out, targets)]
         return out

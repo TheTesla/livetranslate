@@ -29,13 +29,13 @@ refs = {"en": texts("test_en_us.tsv"), "es": texts("test_es_419.tsv")}
 de = texts("test.tsv")
 ids = sorted(i for i in de.keys() & refs["en"].keys() & refs["es"].keys() if i % 2)[:LIMIT]
 for name in sys.argv[1:] or ["opus"]:
-    mt = translate.create(name, "de", list(refs))
+    mt = translate.create(name, ["de"], list(refs))
     mt.load()
-    mt.translate("Aufwärmen.", list(refs))
+    mt.translate("Aufwärmen.", "de", list(refs))
     out, seconds = [], []
     for i in ids:
         t0 = time.monotonic()
-        out.append(mt.translate(de[i], list(refs)))
+        out.append(mt.translate(de[i], "de", list(refs)))
         seconds.append(time.monotonic() - t0)
     score = {k: CHRF().corpus_score([o[n] for o in out], [[ref[i] for i in ids]]).score
              for n, (k, ref) in enumerate(refs.items())}

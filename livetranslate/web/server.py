@@ -20,12 +20,12 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from livetranslate import __version__, translate
+from livetranslate import __version__, profiles, project, translate
 from livetranslate.audio import devices
 from livetranslate.export import to_srt, to_text
 from livetranslate.download import LOADING
 from livetranslate.glossary import Glossary
-from livetranslate.paths import data_dir, source_url
+from livetranslate.paths import source_url
 from livetranslate.speech import VOICES
 from livetranslate.web.controller import Controller
 
@@ -133,9 +133,9 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
         return FileResponse(STATIC / "index.html")
 
     async def state(request):
-        languages = {n: {s: translate.targets_for(n, s) for s in ("de", "en", "es", "fr")} for n in translate.names()}
+        languages = {n: {s: translate.targets_for(n, s) for s in (*translate.SPOKEN, translate.AUTO)} for n in translate.names()}
         return JSONResponse({**ctl.snapshot(), "languages": languages, "voices": list(VOICES),
-                             "version": __version__, "source_url": source_url(), "folder": str(data_dir())})
+                             "version": __version__, "source_url": source_url(), "folder": str(ctl.folder), "projects": project.names()})
 
     async def list_devices(request):
         try:
@@ -144,9 +144,10 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
             return JSONResponse({"devices": [], "error": f"Audiogeräte nicht lesbar: {e}"})
 
     async def start(request):
-        settings = ctl.settings(await _json(request))
+        body = await _json(request)
+        settings = ctl.settings(body)
         try:
-            await asyncio.to_thread(ctl.start, settings)
+            await asyncio.to_thread(ctl.start, settings, body)
         except RuntimeError as e:
             return error(str(e), 409)
         return JSONResponse({"ok": True})
@@ -204,6 +205,17 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
         return Response(ctl.glossary.to_csv(), media_type="text/csv",
                         headers={"content-disposition": 'attachment; filename="glossar.csv"'})
 
+    async def list_profiles(request):
+        return JSONResponse(profiles.load())
+
+    async def profile(request):
+        name = request.path_params["name"]
+        if request.method == "PUT":
+            ctl.save_profile(name, await _json(request))
+        else:
+            profiles.delete(name)
+        return JSONResponse(profiles.load())
+
     async def export(request):
         kind, lang = request.query_params.get("format"), request.query_params.get("lang") or None
         if kind not in ("txt", "srt") or (lang and lang not in VOICES):
@@ -246,6 +258,7 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
         Route("/api/quit", end, methods=["POST"]),
         Route("/api/upload", upload, methods=["POST"]), Route("/api/glossary", glossary, methods=["GET", "PUT"]),
         Route("/api/glossary.csv", glossary_csv, methods=["GET", "POST"]), Route("/api/export", export),
+        Route("/api/profiles", list_profiles), Route("/api/profiles/{name}", profile, methods=["PUT", "DELETE"]),
         Route("/api/plugins", list_plugins), Route("/api/plugins/{name}", switch_plugin, methods=["POST"]),
         Mount("/plugins/{name}", app=plugin_page), WebSocketRoute("/ws", events), Mount("/static", StaticFiles(directory=STATIC)),
     ], exception_handlers={ValueError: bad_value})

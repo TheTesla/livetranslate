@@ -1,6 +1,6 @@
 // Zuhörerseite: lesen und hören. Texte kommen nur über textContent in die Seite.
 const $ = id => document.getElementById(id);
-const NAMES = {de: "Deutsch", en: "English", es: "Español", fr: "Français", it: "Italiano"};
+const NAMES = {de: "Deutsch", en: "English", es: "Español", fr: "Français", it: "Italiano", auto: "Original"};
 const TEXTS = {
   de: {on: "Ton an", off: "Ton aus", wait: "Der Text erscheint hier, sobald gesprochen wird.", lost: "Keine Verbindung …"},
   en: {on: "Sound on", off: "Sound off", wait: "The text appears here as soon as someone speaks.", lost: "No connection …"},

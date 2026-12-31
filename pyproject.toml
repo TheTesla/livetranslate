@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-translate = ["ctranslate2>=4.0", "sentencepiece>=0.2.0"]
+translate = ["ctranslate2>=4.0", "sentencepiece>=0.2.0", "py3langid>=0.4"]
 nllb = ["livetranslate[translate]", "transformers>=4.40"]
 speech = ["piper-tts>=1.9"]
 web = ["starlette>=0.40", "uvicorn>=0.30", "websockets>=13", "python-multipart>=0.0.18"]

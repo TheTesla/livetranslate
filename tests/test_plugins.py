@@ -21,6 +21,7 @@ LOCAL = "http://127.0.0.1:8765"
 def ctl(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path / "config"))
     monkeypatch.setenv("LIVETRANSLATE_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("LIVETRANSLATE_PROJECTS", str(tmp_path / "projects"))
     c = Controller(factory=FakeFactory(), glossary_path=tmp_path / "g.json", upload_dir=tmp_path / "up")
     yield c
     c.close()

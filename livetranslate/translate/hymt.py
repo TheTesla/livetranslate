@@ -19,7 +19,7 @@ class HyMt:
     def targets(source: str) -> list[str]:
         return [t for t in NAMES if t != source] if source in NAMES else []
 
-    def __init__(self, source: str, targets: list[str]):
+    def __init__(self, sources: list[str], targets: list[str]):
         host = os.environ.get("OLLAMA_HOST") or "127.0.0.1:11434"
         self.url = host if host.startswith("http") else f"http://{host}"
         self.ready = False
@@ -41,7 +41,7 @@ class HyMt:
             raise RuntimeError(f"Ollama ist unter {self.url} nicht erreichbar (https://ollama.com)") from None
         self.ready = True
 
-    def translate(self, text: str, targets: list[str]) -> list[str]:
+    def translate(self, text: str, source: str, targets: list[str]) -> list[str]:
         if not text.strip():
             return [""] * len(targets)
         return [self._post("/api/generate", {

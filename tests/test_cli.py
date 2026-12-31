@@ -160,9 +160,61 @@ def test_file_keeps_the_text_if_one_translation_fails(wav, tmp_path, monkeypatch
     from livetranslate.asr.seek_stream import TimedWord
     monkeypatch.setattr(cli, "transcribe", lambda *a, **k: [
         TimedWord(w, i, i + .5) for i, w in enumerate("Das ist KAPUTT heute. Ja und nein.".split())])
-    monkeypatch.setattr(cli.translate, "create", lambda name, source, targets: FakeTranslator(source, targets))
+    monkeypatch.setattr(cli.translate, "create", lambda name, sources, targets: FakeTranslator(sources, targets))
     out = tmp_path / "t.txt"
     assert cli.main(["file", wav, "--translate", "en", "--out", str(out)]) == 0
     assert out.read_text() == "Das ist KAPUTT heute. Ja und nein.\n"
     assert (tmp_path / "t.en.txt").read_text() == "en:Ja und nein.\n"
     assert "Modell streikt" in capsys.readouterr().err
+
+
+def test_file_auto_translates_each_sentence_from_its_own_language(wav, tmp_path, monkeypatch):
+    pytest.importorskip("py3langid")
+    from fakes import FakeTranslator
+
+    from livetranslate.asr.seek_stream import TimedWord
+    said = "Wir sprechen heute über das Wetter. Thank you very much for the invitation."
+    monkeypatch.setattr(cli, "transcribe", lambda *a, **k: [TimedWord(w, i, i + .5) for i, w in enumerate(said.split())])
+    monkeypatch.setattr(cli.translate, "create", lambda name, sources, targets: FakeTranslator(sources, targets))
+    assert cli.main(["file", wav, "--language", "auto", "--translate", "en", "--out", str(tmp_path / "t.txt")]) == 0
+    assert (tmp_path / "t.en.txt").read_text() == ("en:Wir sprechen heute über das Wetter.\n"
+                                                   "Thank you very much for the invitation.\n")
+
+
+@pytest.fixture
+def folders(tmp_path, monkeypatch):
+    from fakes import FakeFactory
+    monkeypatch.setattr(cli, "ModelFactory", FakeFactory)
+    monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path / "config"))
+    monkeypatch.setenv("LIVETRANSLATE_PROJECTS", str(tmp_path / "p"))
+    return tmp_path
+
+
+def test_live_project(wav, folders, capsys):
+    assert cli.main(["--file", wav, "--speed", "50", "--project", "Probe", "--save", "text"]) == 0
+    folder, = (folders / "p" / "Probe").iterdir()
+    assert sorted(p.name for p in folder.iterdir()) == ["original.srt", "original.txt"]
+    assert str(folder) in capsys.readouterr().out
+
+
+def test_live_profile_fills_in_what_the_command_line_leaves_open(wav, folders, capsys):
+    from livetranslate import profiles
+    profiles.put("Abend", {"mode": "rolling", "language": "en", "translate": ["es"], "project": "Abend", "save": ["text", "translations"]})
+    seen = []
+    run = cli.Session
+    cli_session = lambda s, *a: seen.append(s) or run(s, *a)
+    cli.Session, old = cli_session, cli.Session
+    try:
+        assert cli.main(["--profile", "Abend", "--language", "de", "--file", wav, "--speed", "50"]) == 0
+    finally:
+        cli.Session = old
+    assert (seen[0].mode, seen[0].language, seen[0].translate) == ("rolling", "de", ["es"])
+    assert len(list((folders / "p" / "Abend").iterdir())) == 1
+
+
+def test_unknown_profile_names_the_choices(folders, capsys):
+    from livetranslate import profiles
+    profiles.put("Abend", {"mode": "rolling"})
+    with pytest.raises(SystemExit):
+        cli.main(["--profile", "Morgen"])
+    assert "Abend" in capsys.readouterr().err

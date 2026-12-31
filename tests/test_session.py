@@ -276,3 +276,34 @@ def test_broken_plugin_sound_is_reported_once_and_spares_the_others(wav):
     _, ev = run(Settings(source=wav(), speed=50), before=both)
     assert sum(map(len, heard)) == 8 * 16000
     assert [d["text"] for d in kinds(ev, "warning")] == ["Plugin: ValueError: kaputt"]
+
+
+MIXED = "Wir sprechen heute über das Wetter. Thank you very much for the invitation. Muchas gracias por la invitación."
+
+
+def test_auto_translates_each_sentence_from_its_own_language(wav):
+    pytest.importorskip("py3langid")
+    s, ev = run(Settings(source=wav(25), speed=50, language="auto", translate=["en", "es"]), FakeFactory(MIXED))
+    de, en, es = MIXED.replace(". ", ".|").split("|")
+    assert [x.translations for x in s.lines] == [
+        {"en": f"en:{de}", "es": f"es:{de}"}, {"en": en, "es": f"en>es:{en}"}, {"en": f"es>en:{es}", "es": es}]
+    assert [d["language"] for d in kinds(ev, "line")] == ["de", "en", "es"]
+
+
+def test_auto_does_not_read_out_what_was_said_in_that_language(wav, tmp_path):
+    pytest.importorskip("py3langid")
+    s, ev = run(Settings(source=wav(25), speed=50, language="auto", speak={"en": "none"}), FakeFactory(MIXED))
+    assert [d["line"] for d in kinds(ev, "audio")] == [0, 2]
+
+
+def test_fixed_language_never_loads_the_detector(wav, monkeypatch):
+    monkeypatch.setattr(sess.langid, "Detector", lambda: pytest.fail("unnötig"))
+    _, ev = run(Settings(source=wav(), speed=50, translate=["en"]))
+    assert {d["language"] for d in kinds(ev, "line")} == {"de"}
+
+
+def test_auto_needs_the_standard_model():
+    with pytest.raises(ValueError, match="cohere"):
+        Settings(language="auto", model="large-v3").validate()
+    with pytest.raises(ValueError, match="cohere"):
+        Settings(language="auto", fuse="large-v3-turbo").validate()

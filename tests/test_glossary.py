@@ -47,7 +47,7 @@ class Fake:
     def load(self):
         pass
 
-    def translate(self, text, targets):
+    def translate(self, text, source, targets):
         self.seen.append(text)
         return [self.change(text) for _ in targets]
 
@@ -55,7 +55,7 @@ class Fake:
 def run(entries, text, targets=("en",), change=lambda s: s):
     warned = []
     fake = Fake(change)
-    return GlossaryTranslator(fake, Glossary(entries), warned.append).translate(text, list(targets)), fake.seen, warned
+    return GlossaryTranslator(fake, Glossary(entries), warned.append).translate(text, "de", list(targets)), fake.seen, warned
 
 
 def test_term_is_hidden_from_the_model_and_gets_its_translation():

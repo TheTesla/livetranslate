@@ -18,6 +18,7 @@ LOCAL = "http://127.0.0.1:8765"
 def ctl(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path / "config"))
     monkeypatch.setenv("LIVETRANSLATE_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("LIVETRANSLATE_PROJECTS", str(tmp_path / "projects"))
     c = Controller(factory=FakeFactory(), glossary_path=tmp_path / "g.json", upload_dir=tmp_path / "up")
     yield c
     c.close()
@@ -287,3 +288,50 @@ def test_transcript_that_cannot_be_saved_warns_once(web, ctl, wav, tmp_path):
 
 def test_page_cannot_choose_a_model_path(web):
     assert web.post("/api/start", json={"mode": "accurate", "model": "/tmp/x"}).status_code == 400
+
+
+def test_project_from_the_page(web, ctl, wav, tmp_path):
+    start(web, wav, translate=["en"], project="Gemeinde", save=["audio", "text"])
+    finished(ctl)
+    folder, = (tmp_path / "projects" / "Gemeinde").iterdir()
+    assert sorted(p.name for p in folder.iterdir()) == ["original.flac", "original.srt", "original.txt"]
+    s = web.get("/api/state").json()
+    assert s["projects"] == ["Gemeinde"] and s["folder"] == str(folder)
+    assert not (tmp_path / "data").exists()         # nicht doppelt
+    start(web, wav, project="")
+    finished(ctl)
+    assert web.get("/api/state").json()["folder"] == str(tmp_path / "data")
+
+
+def test_bad_project_is_refused_before_the_start(web, ctl):
+    r = web.post("/api/start", json={"project": "x", "save": ["alles"]})
+    assert r.status_code == 400 and not ctl.running
+
+
+SETTINGS = {"mode": "accurate", "language": "en", "translate": ["de"], "speak": {}, "project": "Vortrag", "save": ["text"],
+            "plugins": ["songs"]}
+
+
+def test_profiles_are_kept(web, ctl, tmp_path):
+    assert web.get("/api/profiles").json() == {}
+    assert web.put("/api/profiles/Vortrag Englisch", json=SETTINGS).status_code == 200
+    web.put("/api/profiles/Andacht", json={**SETTINGS, "language": "de", "translate": []})
+    assert list(web.get("/api/profiles").json()) == ["Andacht", "Vortrag Englisch"]
+    assert web.get("/api/profiles").json()["Vortrag Englisch"] == SETTINGS
+    assert (tmp_path / "config" / "profiles.json").exists()
+    web.delete("/api/profiles/Andacht")
+    assert list(web.get("/api/profiles").json()) == ["Vortrag Englisch"]
+
+
+@pytest.mark.parametrize("name,body", [(" ", SETTINGS), ("a", {"mode": "quatsch"}), ("a", {"model": "/tmp/x"}), ("a", []), ("a", {"plugins": "songs"})])
+def test_bad_profile_is_refused(web, name, body):
+    assert web.put(f"/api/profiles/{name}", json=body).status_code == 400
+    assert web.get("/api/profiles").json() == {}
+
+
+def test_broken_profile_file_is_not_overwritten(web, tmp_path):
+    path = tmp_path / "config" / "profiles.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("kaputt")
+    assert web.put("/api/profiles/a", json=SETTINGS).status_code == 400
+    assert path.read_text() == "kaputt"

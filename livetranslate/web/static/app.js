@@ -1,6 +1,6 @@
 // Bedienseite. Texte kommen immer über textContent in die Seite, nie als HTML.
 const $ = id => document.getElementById(id);
-const NAMES = {de: "Deutsch", en: "Englisch", es: "Spanisch", fr: "Französisch", it: "Italienisch"};
+const NAMES = {de: "Deutsch", en: "Englisch", es: "Spanisch", fr: "Französisch", it: "Italienisch", auto: "Automatisch erkennen"};
 const STATES = {stopped: "Bereit", loading: "Lädt …", running: "Läuft", stopping: "Wird fertig …"};
 
 function make(tag, props = {}, ...children) {
@@ -42,7 +42,9 @@ function cell(lang, text) {
   return make("p", {lang, "data-label": NAMES[lang] || lang, className: text === undefined ? "missing" : ""}, text ?? "…");
 }
 function addLine(line) {
-  const row = make("div", {className: "line"}, make("p", {}, line.text));
+  const said = make("p", {}, line.text);
+  if ($("language").value === "auto" && line.language !== "auto") said.prepend(make("span", {className: "said", title: `Erkannt: ${NAMES[line.language]}`}, line.language.toUpperCase()));
+  const row = make("div", {className: "line"}, said);
   for (const lang of page.targets) row.append(cell(lang, line.translations[lang]));
   $("lines").append(row);
 }
@@ -97,7 +99,7 @@ const on = {
   final(d) { page.open = `${page.open} ${d.text}`.trim(); renderLive(); },
   preview(d) { page.preview = d.text; renderLive(); },
   line(d) {
-    const line = {text: d.text, translations: {}};
+    const line = {text: d.text, language: d.language, translations: {}};
     page.lines.push(line); page.open = d.open;
     addLine(line); renderLive(); renderState();
   },
@@ -143,7 +145,7 @@ function retry(ms) { setTimeout(() => load().catch(() => retry(1500)), ms); }
 // ---------------------------------------------------------------- Einstellungen
 function fillSettings() {
   const language = $("language").value || saved.language || "de";
-  $("language").replaceChildren(...["de", "en", "es", "fr"].map(l => make("option", {value: l, selected: l === language}, NAMES[l])));
+  $("language").replaceChildren(...["de", "en", "es", "fr", "auto"].map(l => make("option", {value: l, selected: l === language}, NAMES[l])));
   fillTargets();
 }
 function outputs(lang) {

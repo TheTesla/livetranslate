@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from livetranslate import __version__, translate
+from livetranslate import __version__, langid, profiles, project, translate
 from livetranslate.asr.fuse import DEFAULT_MODELS, ModelSpec
 from livetranslate.export import Line, to_srt, to_text
 from livetranslate.extras import MissingExtra
@@ -28,14 +28,14 @@ from livetranslate.speech import SentenceSplitter, parse_targets
 COMMANDS = ("live", "file", "web", "gui", "devices")
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser(defaults: dict | None = None) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="livetranslate", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"livetranslate {__version__}")
     sub = ap.add_subparsers(dest="command", metavar="BEFEHL")
 
     text = argparse.ArgumentParser(add_help=False)
-    text.add_argument("--language", default="de", help="gesprochene Sprache (Standard: de)")
+    text.add_argument("--language", default="de", help="gesprochene Sprache (Standard: de); auto: je Satz erkennen (de, en, es, fr)")
     text.add_argument("--translate", default="", metavar="en,es", help="Text satzweise übersetzen")
     text.add_argument("--translator", default="opus", choices=translate.names(),
                       help="opus: schnell; hy-mt3: genauer, braucht Ollama; nllb: nur nichtkommerziell")
@@ -50,6 +50,10 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument("--speak", default="", metavar="en,es",
                       help="Übersetzung vorlesen. Zwei Sprachen auf einem Gerät: links und rechts. en=GERÄT wählt ein "
                            "Ausgabegerät (Nummer oder Name), en=datei.wav schreibt in eine Datei")
+    live.add_argument("--project", metavar="NAME", help="alles in einem Ordner speichern: ~/LiveTranslate/NAME/DATUM_ZEIT/")
+    live.add_argument("--save", default=",".join(project.PARTS), metavar="TEILE", help="was ins Projekt kommt (Standard: alles): "
+                      "audio, text, translations, speech")
+    live.add_argument("--profile", metavar="NAME", help="auf der Bedienseite gespeicherte Einstellungen; Angaben hier gehen vor")
     live.add_argument("--file", metavar="AUDIO", help="Audiodatei in Echtzeit statt Mikrofon")
     live.add_argument("--speed", type=float, default=1.0, help="Tempo für --file (1 = Echtzeit)")
     live.add_argument("--mic", type=int, help="Eingabegerät, siehe: livetranslate devices")
@@ -61,6 +65,8 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument("--context", type=float, default=24.0, help="Fensterlänge in Sekunden")
     live.add_argument("--fuse", default="", help="Zusatzmodelle: name[@cpu][:compute][:bN][:wGewicht], mit Komma getrennt")
     live.add_argument("--weight", type=float, default=1.0, help="Gewicht von --model bei --fuse")
+
+    live.set_defaults(**(defaults or {}))
 
     file = sub.add_parser("file", parents=[text], help="Datei so schnell wie möglich transkribieren")
     file.add_argument("audio")
@@ -110,6 +116,20 @@ def _write(a, text: str, lines: list[Line], langs: list[str]) -> None:
                 p.with_name(f"{p.stem}.{lang}{p.suffix or suffix}").write_text(make(lines, lang), encoding="utf-8")
 
 
+def _profile(name: str) -> dict:
+    """Profil der Bedienseite als Vorgaben für die Optionen von live."""
+    known = profiles.load()
+    if name not in known:
+        raise ValueError(f"Profil {name!r} gibt es nicht. Vorhanden: {', '.join(known) or 'keins'}")
+    p = known[name]
+    out = {k: p[k] for k in ("language", "translator", "mic", "device", "project") if p.get(k) not in (None, "")}
+    out["translate"] = ",".join(p.get("translate", []))
+    out["speak"] = ",".join(f"{lang}={device}" if device else lang for lang, device in p.get("speak", {}).items())
+    if "save" in p:
+        out["save"] = ",".join(p["save"])
+    return out | {"rolling": p.get("mode") == "rolling", "fast": p.get("mode") == "fast"}
+
+
 class Console:
     """Ereignisse der Session als Zeilen."""
 
@@ -156,10 +176,15 @@ def _live(a, ap) -> int:
         _check_outputs(a)
         if a.file and not Path(a.file).is_file():
             raise ValueError(f"Audiodatei {a.file} gibt es nicht")
+        recorder = project.Recorder(a.project, [x for x in a.save.split(",") if x],
+                                    lambda text: print(f"    ⚠ {text}", flush=True)) if a.project else None
     except ValueError as e:
         ap.error(str(e))
     session, console = Session(s, glossary, ModelFactory()), Console()
     session.subscribe(console)
+    if recorder:
+        recorder.attach(session)
+        print(f"Projekt: {recorder.folder}")
     if s.speak and not s.source:
         print("Hinweis: Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.")
     session.start()
@@ -182,8 +207,11 @@ def _file(a, ap) -> int:
     try:
         specs = [ModelSpec.parse(m) for m in a.models.split(",")]
         langs, glossary = list(parse_targets(a.translate, possible=None)), _glossary(a.glossary)
-        mt = GlossaryTranslator(translate.create(a.translator, a.language, langs), glossary,
+        mt = GlossaryTranslator(translate.create(a.translator, translate.sources(a.language), langs), glossary,
                                 lambda t: print(f"⚠ {t}", file=sys.stderr)) if langs else None
+        detect = langid.Detector() if langs and a.language == translate.AUTO else lambda text: a.language
+        if a.language == translate.AUTO and a.models != DEFAULT_MODELS:
+            raise ValueError("Die Sprache automatisch erkennen kann nur das Modell cohere")
         _check_outputs(a)
         if not Path(a.audio).is_file():
             raise ValueError(f"Audiodatei {a.audio} gibt es nicht")
@@ -200,7 +228,7 @@ def _file(a, ap) -> int:
     for line, s in zip(lines, sentences):
         if mt and s.clean:
             try:
-                line.translations.update(zip(langs, mt.translate(s.clean, langs)))
+                line.translations.update(translate.into(mt, s.clean, detect(s.clean), langs))
             except Exception as e:              # ein Satz fehlt, der nächste geht weiter
                 print(f"⚠ Übersetzung: {type(e).__name__}: {e}", file=sys.stderr)
     _write(a, text, lines, langs)
@@ -226,6 +254,14 @@ def main(argv: list[str] | None = None) -> int:
         argv.insert(0, "live")
     ap = _parser()
     a = ap.parse_args(argv)
+    if getattr(a, "profile", None):
+        try:
+            defaults = _profile(a.profile)
+        except ValueError as e:
+            ap.error(str(e))
+        if a.fast or a.rolling:                 # ausdrücklich gewählt
+            defaults |= {"rolling": a.rolling, "fast": a.fast}
+        a = _parser(defaults).parse_args(argv)
     try:
         if a.command == "live":
             return _live(a, ap)

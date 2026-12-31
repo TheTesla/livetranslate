@@ -8,6 +8,7 @@ import time
 import uuid
 from pathlib import Path
 
+from livetranslate import profiles, project
 from livetranslate.glossary import Glossary
 from livetranslate.paths import config_dir, data_dir
 from livetranslate.plugins import Manager
@@ -37,7 +38,7 @@ class View:
         elif kind == "preview":
             self.preview = d["text"]
         elif kind == "line":
-            self.lines.append({"start": d["start"], "end": d["end"], "text": d["text"], "translations": {}})
+            self.lines.append({"start": d["start"], "end": d["end"], "text": d["text"], "language": d["language"], "translations": {}})
             self.open = d["open"]
         elif kind == "translation":
             self.lines[d["line"]]["translations"][d["lang"]] = d["text"]
@@ -58,6 +59,7 @@ class Controller:
         self._taps: list = []
         self._hold = self._closing = False
         self._file: Path | None = None
+        self._project, self.folder = False, data_dir()
         self._lock = threading.Lock()
         self._listener, self._listening = None, None
         self.plugins = Manager(self)
@@ -118,7 +120,7 @@ class Controller:
         """Angaben aus dem Browser. Pfade auf diesem Rechner nimmt die Weboberfläche nicht an."""
         if not isinstance(body, dict):
             raise ValueError("Ungültige Anfrage")
-        allowed = {"mode", "language", "translate", "translator", "speak", "mic", "speed", "upload", "device", "fast_device"}
+        allowed = {"mode", "language", "translate", "translator", "speak", "mic", "speed", "upload", "device", "fast_device", "project", "save"}
         if unknown := set(body) - allowed:
             raise ValueError(f"Unbekannte Angabe: {', '.join(sorted(unknown))}")
         try:
@@ -142,10 +144,29 @@ class Controller:
         s.validate()
         return s
 
-    def start(self, settings: Settings) -> None:
+    def recorder(self, body: dict) -> project.Recorder | None:
+        """Angaben zum Projekt prüfen und den Ordner anlegen. Ohne Namen: kein Projekt."""
+        name, save = body.get("project") or "", body.get("save", list(project.PARTS))
+        if not isinstance(name, str) or not isinstance(save, list) or not set(map(str, save)) <= set(project.PARTS):
+            raise ValueError(f"Speichern lässt sich: {', '.join(project.PARTS)}")
+        return project.Recorder(name, save, lambda text: self.publish("warning", {"text": text})) if name.strip() else None
+
+    def save_profile(self, name: str, body: dict) -> None:
+        if not isinstance(body, dict):
+            raise ValueError("Ungültige Anfrage")
+        plugins, rest = body.get("plugins", []), {k: v for k, v in body.items() if k != "plugins"}
+        if not isinstance(plugins, list) or not all(isinstance(p, str) for p in plugins) or "upload" in rest:
+            raise ValueError("Ungültige Angabe im Profil")
+        self.settings(rest)
+        if rest.get("project"):
+            project.folder_name(str(rest["project"]))
+        profiles.put(name, body)
+
+    def start(self, settings: Settings, body: dict | None = None) -> None:
         with self._lock:
             if self.running:
                 raise RuntimeError("Es läuft schon eine Aufnahme")
+            recorder = self.recorder(body or {})
             if self.session:
                 self.session.join(10)
             self._stop_listener()           # ein Mikrofon, ein Benutzer
@@ -153,6 +174,9 @@ class Controller:
             self.session.hold = self._hold
             self.session.subscribe(self._event)
             self.session.tap(self._sound)
+            self._project, self.folder = recorder is not None, recorder.folder if recorder else data_dir()
+            if recorder:
+                recorder.attach(self.session)
             self.session.start()
 
     def stop(self, drain: bool = False) -> None:
@@ -175,7 +199,7 @@ class Controller:
         if e.kind != "audio":           # Ton geht nur an Plugins, nicht durch den Ereignisstrom
             data = e.data
             if e.kind == "state":
-                data = {**data, "targets": self.session.settings.targets}
+                data = {**data, "targets": self.session.settings.targets, "folder": str(self.folder)}
             self.publish(e.kind, data)
         for callback in list(self._subscribers):
             try:
@@ -186,7 +210,9 @@ class Controller:
             threading.Thread(target=self._resume_listener, daemon=True).start()
 
     def _save(self, e: Event) -> None:
-        """Jeden fertigen Satz sofort anhängen: Weder Absturz noch neuer Start kosten Text."""
+        """Jeden fertigen Satz sofort anhängen: Weder Absturz noch neuer Start kosten Text. Ein Projekt schreibt selbst."""
+        if self._project:
+            return
         if e.kind == "state" and e.data["state"] == "loading":
             name, k = time.strftime("%Y-%m-%d_%H-%M-%S"), 1
             self._file = data_dir() / name

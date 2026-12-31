@@ -130,3 +130,19 @@ def test_library_chatter_stays_out_of_the_terminal(capfd):
     transcribe_cpp._log_thunk(3, b"device lost\n", None)
     err = capfd.readouterr().err
     assert "sched buffer" not in err and "device lost" in err
+
+
+def test_auto_leaves_the_language_to_the_model():
+    asked = []
+
+    class Model:
+        def session(self, n_threads):
+            class S:
+                def run(self, audio, language, timestamps):
+                    asked.append(language)
+                    from types import SimpleNamespace
+                    return SimpleNamespace(words=[])
+            return S()
+    for language in ("auto", "de"):
+        CohereStep(Model(), language).decode(np.full(16000, 0.1, np.float32))
+    assert asked == [None, "de"]

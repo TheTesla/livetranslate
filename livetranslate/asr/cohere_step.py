@@ -71,7 +71,8 @@ def load_cohere(device: str = "cuda", path: str | None = None, name: str = "cohe
 class CohereStep:
     def __init__(self, model, language: str = "de", context_s: float = 24.0, threads: int = 4):
         self.session = model.session(n_threads=threads)
-        self.language, self.size = language, int(context_s * SR)
+        self.language = None if language == "auto" else language      # None: Das Modell richtet sich nach dem Ton
+        self.size = int(context_s * SR)
 
     def __call__(self, pre, audio, post) -> tuple[list[TimedWord], float]:
         # Volles Fenster: an einer Pause schneiden. Kürzer = Vorschau oder Stream-Ende.

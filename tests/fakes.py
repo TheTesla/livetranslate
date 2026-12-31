@@ -44,16 +44,17 @@ class FakeStreamer:
 class FakeTranslator:
     placeholder = "XG{}"
 
-    def __init__(self, source, targets):
-        pass
+    def __init__(self, sources, targets):
+        self.sources = sources
 
     def load(self):
         pass
 
-    def translate(self, text, targets):
+    def translate(self, text, source, targets):
+        assert source in self.sources and source not in targets
         if "KAPUTT" in text:
             raise RuntimeError("Modell streikt")
-        return [f"{t}:{text}" for t in targets]
+        return [f"{t}:{text}" if source == "de" else f"{source}>{t}:{text}" for t in targets]
 
 
 class FakeTts:
@@ -81,7 +82,7 @@ class FakeFactory:
         return []
 
     def translator(self, settings, targets):
-        return FakeTranslator(settings.language, targets)
+        return FakeTranslator(settings.sources, targets)
 
     def tts(self, lang):
         return FakeTts(lang)
