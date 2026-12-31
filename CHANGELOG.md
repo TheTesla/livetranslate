@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.2.0 (noch nicht veröffentlicht)
+## 0.2.0 (31.12.2026)
 
 Aus den Versuchsskripten ist ein installierbares Programm geworden.
 
