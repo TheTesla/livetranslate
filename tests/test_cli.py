@@ -30,10 +30,10 @@ def test_out_writes_text_and_translations(wav, tmp_path):
     out = tmp_path / "t.txt"
     assert cli.main(["--file", wav, "--speed", "50", "--translate", "en,es", "--out", str(out), "--srt",
                      str(tmp_path / "t.srt")]) == 0
-    assert out.read_text() == "Das ist gut. Wir fahren heute los.\n"
-    assert (tmp_path / "t.en.txt").read_text() == "en:Das ist gut.\nen:Wir fahren heute los.\n"
-    assert "00:00:00,000 --> 00:00:02,800\nDas ist gut." in (tmp_path / "t.srt").read_text()
-    assert "es:Das ist gut." in (tmp_path / "t.es.srt").read_text()
+    assert out.read_text(encoding="utf-8") == "Das ist gut. Wir fahren heute los.\n"
+    assert (tmp_path / "t.en.txt").read_text(encoding="utf-8") == "en:Das ist gut.\nen:Wir fahren heute los.\n"
+    assert "00:00:00,000 --> 00:00:02,800\nDas ist gut." in (tmp_path / "t.srt").read_text(encoding="utf-8")
+    assert "es:Das ist gut." in (tmp_path / "t.es.srt").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("args, text", [
@@ -77,7 +77,7 @@ def test_file_command_uses_the_same_text(wav, tmp_path, monkeypatch, capsys):
     assert cli.main(["file", wav]) == 0
     assert capsys.readouterr().out == "Das ist gut. Ja und nein.\n"
     assert cli.main(["file", wav, "--srt", str(tmp_path / "x.srt")]) == 0
-    assert "Ja und nein." in (tmp_path / "x.srt").read_text()
+    assert "Ja und nein." in (tmp_path / "x.srt").read_text(encoding="utf-8")
 
 
 def test_version(capsys):
@@ -117,6 +117,7 @@ def run_until(code, ready, act):
         p.kill()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Strg+C lässt sich dort nicht an ein einzelnes Programm schicken")
 def test_ctrl_c_works_while_a_model_is_loading(wav):
     import signal
     import time
@@ -163,8 +164,8 @@ def test_file_keeps_the_text_if_one_translation_fails(wav, tmp_path, monkeypatch
     monkeypatch.setattr(cli.translate, "create", lambda name, sources, targets: FakeTranslator(sources, targets))
     out = tmp_path / "t.txt"
     assert cli.main(["file", wav, "--translate", "en", "--out", str(out)]) == 0
-    assert out.read_text() == "Das ist KAPUTT heute. Ja und nein.\n"
-    assert (tmp_path / "t.en.txt").read_text() == "en:Ja und nein.\n"
+    assert out.read_text(encoding="utf-8") == "Das ist KAPUTT heute. Ja und nein.\n"
+    assert (tmp_path / "t.en.txt").read_text(encoding="utf-8") == "en:Ja und nein.\n"
     assert "Modell streikt" in capsys.readouterr().err
 
 
@@ -177,7 +178,7 @@ def test_file_auto_translates_each_sentence_from_its_own_language(wav, tmp_path,
     monkeypatch.setattr(cli, "transcribe", lambda *a, **k: [TimedWord(w, i, i + .5) for i, w in enumerate(said.split())])
     monkeypatch.setattr(cli.translate, "create", lambda name, sources, targets: FakeTranslator(sources, targets))
     assert cli.main(["file", wav, "--language", "auto", "--translate", "en", "--out", str(tmp_path / "t.txt")]) == 0
-    assert (tmp_path / "t.en.txt").read_text() == ("en:Wir sprechen heute über das Wetter.\n"
+    assert (tmp_path / "t.en.txt").read_text(encoding="utf-8") == ("en:Wir sprechen heute über das Wetter.\n"
                                                    "Thank you very much for the invitation.\n")
 
 
@@ -236,3 +237,9 @@ def test_old_windows_encoding_does_not_stop_the_program(wav, monkeypatch):
     monkeypatch.setattr(sys, "stdout", out)
     cli.main(["--file", wav, "--speed", "50"])
     print("⚠ geht")
+
+
+def test_glossary_from_excel_under_windows(tmp_path):
+    path = tmp_path / "g.csv"
+    path.write_bytes("Begriff;Hörvarianten;en\nWärmepumpe;Wärme Pumpe;heat pump\n".encode("cp1252"))
+    assert cli._glossary(str(path)).entries[0].term == "Wärmepumpe"

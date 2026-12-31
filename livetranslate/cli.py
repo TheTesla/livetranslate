@@ -92,7 +92,7 @@ def _glossary(path: str | None) -> Glossary:
     if not Path(path).exists():
         raise ValueError(f"Glossar {path} gibt es nicht")
     if path.endswith(".csv"):
-        return Glossary.from_csv(Path(path).read_text(encoding="utf-8"))
+        return Glossary.from_csv(Path(path).read_bytes())
     return Glossary.load(path)
 
 

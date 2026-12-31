@@ -196,12 +196,7 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
 
     async def glossary_csv(request):
         if request.method == "POST":
-            data = await request.body()
-            try:
-                text = data.decode("utf-8")
-            except UnicodeDecodeError:
-                text = data.decode("cp1252", "replace")         # Excel unter Windows
-            ctl.set_glossary(Glossary.from_csv(text))
+            ctl.set_glossary(Glossary.from_csv(await request.body()))
             return JSONResponse(ctl.glossary.to_dicts())
         return Response(ctl.glossary.to_csv(), media_type="text/csv",
                         headers={"content-disposition": 'attachment; filename="glossar.csv"'})

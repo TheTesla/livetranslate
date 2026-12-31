@@ -130,7 +130,12 @@ class Glossary:
         os.replace(tmp, path)
 
     @classmethod
-    def from_csv(cls, text: str) -> "Glossary":
+    def from_csv(cls, text: str | bytes) -> "Glossary":
+        if isinstance(text, bytes):
+            try:
+                text = text.decode("utf-8")
+            except UnicodeDecodeError:
+                text = text.decode("cp1252", "replace")         # Excel unter Windows
         text = text.lstrip("\ufeff")
         head = text.split("\n", 1)[0]
         rows = list(csv.reader(io.StringIO(text), delimiter=";" if head.count(";") > head.count(",") else ","))

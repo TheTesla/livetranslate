@@ -274,7 +274,7 @@ def test_transcript_is_saved_while_it_grows(web, ctl, wav, tmp_path):
     assert web.get("/api/state").json()["folder"] == str(folder)
     texts = sorted(folder.glob("*.txt"))
     assert len(texts) == 3
-    assert sorted(p.read_text() for p in texts) == ["Das ist gut.\nWir fahren heute los.\n"] * 2 + [
+    assert sorted(p.read_text(encoding="utf-8") for p in texts) == ["Das ist gut.\nWir fahren heute los.\n"] * 2 + [
         "en:Das ist gut.\nen:Wir fahren heute los.\n"]
 
 
@@ -334,7 +334,7 @@ def test_broken_profile_file_is_not_overwritten(web, tmp_path):
     path.parent.mkdir(exist_ok=True)
     path.write_text("kaputt")
     assert web.put("/api/profiles/a", json=SETTINGS).status_code == 400
-    assert path.read_text() == "kaputt"
+    assert path.read_text(encoding="utf-8") == "kaputt"
 
 
 def test_windows_does_not_share_the_port(monkeypatch):

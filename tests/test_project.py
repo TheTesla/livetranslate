@@ -36,9 +36,9 @@ def test_project_holds_sound_text_translation_and_speech(tmp_path, folder):
     assert r.folder.parent == folder / "Tag der Energie" and warned == []
     assert sorted(p.name for p in r.folder.iterdir()) == [
         "en.flac", "en.srt", "en.txt", "es.srt", "es.txt", "original.flac", "original.srt", "original.txt"]
-    assert (r.folder / "original.txt").read_text() == "Das ist gut.\nWir fahren heute los.\n"
-    assert (r.folder / "es.txt").read_text() == "es:Das ist gut.\nes:Wir fahren heute los.\n"
-    assert (r.folder / "original.srt").read_text().startswith("1\n00:00:00,000 --> 00:00:0")
+    assert (r.folder / "original.txt").read_text(encoding="utf-8") == "Das ist gut.\nWir fahren heute los.\n"
+    assert (r.folder / "es.txt").read_text(encoding="utf-8") == "es:Das ist gut.\nes:Wir fahren heute los.\n"
+    assert (r.folder / "original.srt").read_text(encoding="utf-8").startswith("1\n00:00:00,000 --> 00:00:0")
     sound, rate = sf.read(r.folder / "original.flac")
     wanted, _ = sf.read(tmp_path / "ton.wav")
     assert rate == 16000 and len(sound) == len(wanted) and np.abs(sound - wanted).max() < 1e-4

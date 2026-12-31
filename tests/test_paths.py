@@ -12,6 +12,7 @@ def test_model_dir_uses_folder_of_a_checkout(monkeypatch, tmp_path):
     monkeypatch.delenv("LIVETRANSLATE_MODELS", raising=False)
     monkeypatch.setattr(paths, "REPO", tmp_path)
     monkeypatch.setenv("HOME", "/home/x")
+    monkeypatch.setenv("USERPROFILE", "/home/x")
     (tmp_path / "models").mkdir()           # könnte ein fremdes Paket in site-packages sein
     assert paths.model_dir() == Path("/home/x/.cache/livetranslate/models")
     (tmp_path / "pyproject.toml").touch()
@@ -22,6 +23,7 @@ def test_model_dir_falls_back_to_cache(monkeypatch, tmp_path):
     monkeypatch.delenv("LIVETRANSLATE_MODELS", raising=False)
     monkeypatch.setattr(paths, "REPO", tmp_path)
     monkeypatch.setenv("HOME", "/home/x")
+    monkeypatch.setenv("USERPROFILE", "/home/x")
     assert paths.model_dir() == Path("/home/x/.cache/livetranslate/models")
 
 
