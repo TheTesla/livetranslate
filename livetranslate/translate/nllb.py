@@ -1,6 +1,7 @@
 """NLLB-200 600M. Achtung: CC-BY-NC, also nicht kommerziell nutzbar, und erfindet manchmal ganze Sätze."""
 from __future__ import annotations
 
+from livetranslate import download
 from livetranslate.extras import MissingExtra
 
 CODES = {"de": "deu_Latn", "en": "eng_Latn", "es": "spa_Latn", "fr": "fra_Latn", "it": "ita_Latn"}
@@ -25,12 +26,12 @@ class NllbTranslator:
         preload()
         try:
             import ctranslate2
-            from huggingface_hub import snapshot_download
             from transformers import AutoTokenizer
         except ImportError:
             raise MissingExtra("NLLB", "nllb") from None
         print("Hinweis: NLLB darf nur nichtkommerziell benutzt werden (CC-BY-NC-4.0).")
-        path = snapshot_download("entai2965/nllb-200-distilled-600M-ctranslate2")
+        path = download.folder("entai2965/nllb-200-distilled-600M-ctranslate2",
+                               "86876131d0a16b17ced0a5c558fdc3e4613ae545", ["*"])
         self._tokenizer = AutoTokenizer.from_pretrained("facebook/nllb-200-distilled-600M")
         self._translator = ctranslate2.Translator(path, device=self.device, compute_type=self.compute_type)
 

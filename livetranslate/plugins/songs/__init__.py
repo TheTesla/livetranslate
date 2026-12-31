@@ -12,6 +12,7 @@ from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 
+from livetranslate import download
 from livetranslate.asr.seek_stream import SR, TimedWord
 from livetranslate.paths import config_dir
 from livetranslate.plugins.songs.follower import Follower
@@ -39,9 +40,9 @@ def load_decoder(device: str):
 class Listener(threading.Thread):
     """Dekodiert laufend die letzten Sekunden. Kommt der Rechner nicht nach, wird seltener gehört, nie später."""
 
-    def __init__(self, load, heard, failed):
+    def __init__(self, load, heard, failed, loading):
         super().__init__(daemon=True)
-        self.load, self.heard, self.failed = load, heard, failed
+        self.load, self.heard, self.failed, self.loading = load, heard, failed, loading
         self.active = self.ready = False
         self._cond = threading.Condition()
         self._audio, self._end, self._done, self._stop_now = np.zeros(0, np.float32), 0, 0, False
@@ -64,9 +65,11 @@ class Listener(threading.Thread):
 
     def run(self) -> None:
         try:
-            decode = self.load()
+            with download.report_to(self.loading):
+                decode = self.load()
             self.ready = True
             self.heard([])
+            failed = 0
             while True:
                 with self._cond:
                     self._cond.wait_for(lambda: self._stop_now or
@@ -74,8 +77,15 @@ class Listener(threading.Thread):
                     if self._stop_now:
                         return
                     audio, end, self._done = self._audio, self._end, self._end
+                try:
+                    words, failed = decode(audio), 0
+                except Exception:               # ein Fenster darf ausfallen, das nächste kommt gleich
+                    failed += 1
+                    if failed == 5:
+                        raise
+                    continue
                 t0 = (end - len(audio)) / SR
-                self.heard([TimedWord(w.text, w.start + t0, w.end + t0) for w in decode(audio)])
+                self.heard([TimedWord(w.text, w.start + t0, w.end + t0) for w in words])
         except Exception as e:
             self.failed(f"{type(e).__name__}: {e}")
 
@@ -85,14 +95,15 @@ class Plugin:
         self.ctl, self.hub, self.path = controller, Hub(limit=200), config_dir() / "songs.json"
         self.texts: list[str] = []
         self.song = self.current = self.follower = None
-        self.error = ""
+        self.error, self.progress = "", "Lade Modell zum Mithören …"
         self._lock = threading.RLock()
 
     # ------------------------------------------------------------ Ein und Aus
     def start(self, options: dict) -> dict:
         if self.path.exists():
             self.texts = [t for t in json.loads(self.path.read_text(encoding="utf-8")) if isinstance(t, str)]
-        self.listener = Listener(lambda: load_decoder(str(options.get("device", "cuda"))), self._heard, self._failed)
+        self.listener = Listener(lambda: load_decoder(str(options.get("device", "cuda"))), self._heard, self._failed,
+                                 self._loading)
         self.listener.start()
         self._untap = self.ctl.tap(self.listener.feed)
         self.app = self._routes()
@@ -134,9 +145,13 @@ class Plugin:
         self.error = f"Mithören geht nicht: {text}. Blättern von Hand geht weiter."
         self._place()
 
+    def _loading(self, text: str) -> None:
+        self.progress = text
+        self._place()
+
     def place(self) -> dict:
         f = self.follower
-        status = self.error or ("" if self.listener.ready else "Lade Modell zum Mithören …")
+        status = self.error or ("" if self.listener.ready else self.progress)
         return {"line": f.line if f else 0, "auto": f.auto if f else True, "status": status}
 
     def _place(self) -> None:

@@ -11,4 +11,9 @@ ersten Benutzung geladen und haben eigene Lizenzen.
 | Hy-MT3 (Tencent) | Übersetzung, wählbar | Apache-2.0 |
 | NLLB-200 600M | Übersetzung, nur auf ausdrückliche Wahl | **CC-BY-NC-4.0, nicht kommerziell** |
 | Piper | Sprachausgabe | GPL-3.0-or-later |
+| Stimmen ljspeech (en), davefx (es), paola (it), thorsten (de) | Sprachausgabe | gemeinfrei bzw. CC0 |
+| Stimme siwis (fr) | Sprachausgabe | CC-BY-4.0, Namensnennung: SIWIS French Speech Synthesis Database |
+| Starlette, Uvicorn, websockets, segno, pywebview | Oberfläche | BSD, wählbar |
+| PyQt6 | eigenes Fenster unter Linux, wählbar | GPL-3.0 |
+| PortAudio | Ton, im AppImage enthalten | MIT |
 | transcribe-cpp, faster-whisper, CTranslate2, sounddevice | Laufzeit | MIT |

@@ -54,3 +54,54 @@ def test_silence_is_not_decoded():
     model = FakeModel()
     words, advance = CohereStep(model)(None, np.zeros(24 * SR, np.float32), None)
     assert words == [] and advance >= 8 and model.parts == []
+
+
+class Looping:
+    """Sitzung, die sich in jedem Stück über `limit_s` Sekunden verfängt, wie bei gedehntem Gesang."""
+    def __init__(self, limit_s):
+        self.limit, self.sizes = limit_s * SR, []
+
+    def run(self, part, **options):
+        from transcribe_cpp import OutputTruncated
+        self.sizes.append(len(part))
+        if len(part) > self.limit:
+            raise OutputTruncated("decode hit the cap")
+        word = type("W", (), {"text": f"w{len(self.sizes)}", "t0_ms": 0, "t1_ms": 1000 * len(part) / SR})
+        return type("R", (), {"words": [word]})
+
+
+def looping_step(limit_s):
+    session = Looping(limit_s)
+    model = type("M", (), {"session": lambda self, n_threads: session})()
+    return CohereStep(model), session
+
+
+def test_endless_repetition_is_split_instead_of_ending_the_recording():
+    step, _ = looping_step(4)
+    audio = np.random.default_rng(1).normal(0, 0.1, 10 * SR).astype(np.float32)
+    words = step.decode(audio)
+    assert len(words) >= 3
+    assert words[0].start == 0 and abs(words[-1].end - 10) < 0.01
+    assert all(abs(a.end - b.start) < 0.01 for a, b in zip(words, words[1:]))     # lückenlos, richtige Zeiten
+
+
+def test_hopeless_audio_gives_no_words_but_no_error():
+    step, session = looping_step(0)
+    assert step.decode(np.full(6 * SR, 0.1, np.float32)) == []
+    assert len(session.sizes) < 30
+
+
+def test_graphics_card_is_chosen_dedicated_first_then_integrated(monkeypatch, tmp_path):
+    import pytest
+    import transcribe_cpp
+
+    from livetranslate.asr.cohere_step import load_cohere
+    (tmp_path / "m").touch()
+    monkeypatch.setattr(transcribe_cpp, "Model", lambda path, **kw: kw)
+    igpu, gpu = SimpleNamespace(device_type="igpu"), SimpleNamespace(device_type="gpu")
+    for found, want in (([igpu, gpu], gpu), ([igpu], igpu)):
+        monkeypatch.setattr(transcribe_cpp, "backends", lambda found=found: found)
+        assert load_cohere("cuda", str(tmp_path / "m")) == {"device": want}
+    monkeypatch.setattr(transcribe_cpp, "backends", lambda: [])
+    with pytest.raises(RuntimeError, match="Prozessor"):
+        load_cohere("cuda", str(tmp_path / "m"))

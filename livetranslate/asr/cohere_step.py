@@ -11,13 +11,15 @@ from pathlib import Path
 
 import numpy as np
 
+from livetranslate import download
 from livetranslate.asr.seek_stream import FPS, HOP, SR, TimedWord
 from livetranslate.paths import model_dir
 
-FILES = {       # Name: (Hugging-Face-Repo, Datei)
-    "cohere": ("handy-computer/cohere-transcribe-2.0-gguf", "cohere-transcribe-2.0-Q8_0.gguf"),
-    "cohere-nano": ("handy-computer/cohere-transcribe-2.0-nano-gguf",
-                    "cohere-transcribe-2.0-nano-Q8_0.gguf"),
+FILES = {       # Name: (Hugging-Face-Repo, Datei, feste Fassung)
+    "cohere": ("handy-computer/cohere-transcribe-2.0-gguf", "cohere-transcribe-2.0-Q8_0.gguf",
+               "c5ee570b152bafdede71a08da15a10526d889209"),
+    "cohere-nano": ("handy-computer/cohere-transcribe-2.0-nano-gguf", "cohere-transcribe-2.0-nano-Q8_0.gguf",
+                    "e964315c3683c5c767418452ccce0819f455ac11"),
 }
 MODEL_DIR = model_dir()
 MIN_CUT_S = 8.0
@@ -35,20 +37,20 @@ def quiet_cut(audio: np.ndarray, min_s: float = MIN_CUT_S) -> int:
 
 
 def load_cohere(device: str = "cuda", path: str | None = None, name: str = "cohere"):
-    """device: 'cuda' = beste Grafikkarte (über Vulkan), 'igpu' = im Prozessor eingebaute
+    """device: 'cuda' = beste Grafikkarte (über Vulkan), sonst die eingebaute; 'igpu' = im Prozessor eingebaute
     Grafik, 'cpu' = Prozessor."""
     import transcribe_cpp as tc
-    repo, filename = FILES[name]
+    repo, filename, revision = FILES[name]
     file = Path(path) if path else MODEL_DIR / filename
     if not file.exists():
-        from huggingface_hub import hf_hub_download
-        print(f"Lade {filename} nach {MODEL_DIR} …")
-        file = Path(hf_hub_download(repo, filename, local_dir=MODEL_DIR))
+        file = Path(download.file(repo, filename, revision, local_dir=MODEL_DIR))
     if device == "cpu":
         return tc.Model(str(file), backend="cpu")
-    gpus = [d for d in tc.backends() if d.device_type == ("igpu" if device == "igpu" else "gpu")]
+    wanted = ["igpu"] if device == "igpu" else ["gpu", "igpu"]
+    gpus = [d for kind in wanted for d in tc.backends() if d.device_type == kind]
     if not gpus:
-        raise RuntimeError("Keine Grafikkarte für transcribe.cpp gefunden; '@cpu' verwenden.")
+        raise RuntimeError("Keine passende Grafikkarte gefunden (Vulkan). Langsamer geht es auf dem Prozessor: auf der "
+                           "Bedienseite unter „Mehr“, sonst mit --device cpu oder MODELL@cpu.")
     return tc.Model(str(file), device=gpus[0])
 
 
@@ -67,6 +69,14 @@ class CohereStep:
         part = np.ascontiguousarray(audio, np.float32)
         if len(part) < SR // 4 or float(np.abs(part).max()) < SILENCE:
             return []
-        result = self.session.run(part, language=self.language, timestamps="word")
+        from transcribe_cpp import OutputTruncated
+        try:
+            result = self.session.run(part, language=self.language, timestamps="word")
+        except OutputTruncated:         # verfängt sich in einer Wiederholung (Gesang, Lärm): in Teilen lesen
+            if len(part) < 2 * SR:
+                return []
+            cut = quiet_cut(part, len(part) / SR / 2)
+            return self.decode(part[:cut]) + [TimedWord(w.text, w.start + cut / SR, w.end + cut / SR, w.prob)
+                                              for w in self.decode(part[cut:])]
         return [TimedWord(w.text.strip(), w.t0_ms / 1000, w.t1_ms / 1000, 0.9)
                 for w in result.words if w.text.strip()]

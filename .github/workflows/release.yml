@@ -1,0 +1,57 @@
+# Neue Fassung: Version in livetranslate/__init__.py setzen, dann  git tag v0.2.0 && git push origin v0.2.0
+# Von Hand gestartet (Actions -> Release -> Run workflow) baut und prüft er nur, ohne etwas zu veröffentlichen.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y cmake libasound2-dev
+      - name: Tag und Version müssen zusammenpassen
+        if: github.ref_type == 'tag'
+        run: grep -qx "__version__ = \"${GITHUB_REF_NAME#v}\"" livetranslate/__init__.py
+      - run: packaging/appimage/build.sh
+      - run: packaging/appimage/test.sh dist/*.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: appimage
+          path: dist/
+          compression-level: 0
+  release:
+    if: github.ref_type == 'tag'
+    needs: [tests, appimage]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "LiveTranslate ${GITHUB_REF_NAME#v}" --generate-notes dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+  pypi:
+    # Erst aktiv, wenn auf pypi.org der "Trusted Publisher" eingerichtet und die Variable PYPI_ENABLED=true gesetzt ist.
+    if: github.ref_type == 'tag' && vars.PYPI_ENABLED == 'true'
+    needs: [tests, appimage]
+    runs-on: ubuntu-22.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

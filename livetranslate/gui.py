@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import webbrowser
+from importlib.util import find_spec
 
 from livetranslate.extras import MissingExtra
 
@@ -20,7 +21,8 @@ def run(port: int = 8765, glossary: str | None = None, plugins: dict | None = No
         webview.settings["ALLOW_DOWNLOADS"] = True
         webview.create_window("LiveTranslate", running.url, width=1180, height=800, min_size=(420, 480))
         try:
-            webview.start(private_mode=False)       # sonst wären die Einstellungen jedes Mal weg
+            qt = "qt" if find_spec("PyQt6") else None           # sonst schimpft pywebview erst über fehlendes GTK
+            webview.start(gui=qt, private_mode=False)           # private: Einstellungen wären jedes Mal weg
         except webview.WebViewException as e:
             print(f"Kein Fenster möglich ({e}).\nDie Oberfläche läuft im Browser: {running.url}   (Strg+C beendet)",
                   flush=True)

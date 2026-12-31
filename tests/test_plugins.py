@@ -208,3 +208,44 @@ def test_listening_without_a_recording_leaves_the_transcript_alone(ctl, tmp_path
         time.sleep(0.01)
     assert opened == [3, 3]                         # … und danach geht es weiter
     ctl.listen(False)
+
+
+def test_one_failed_window_does_not_end_the_listening():
+    from livetranslate.plugins.songs import Listener
+    calls, heard, failed = [], [], []
+
+    def decode(audio):
+        calls.append(1)
+        if len(calls) in (1, 2):
+            raise RuntimeError("kurz weg")
+        return []
+    x = Listener(lambda: decode, heard.append, failed.append, lambda t: None)
+    x.active = True
+    x.start()
+    import time
+    for _ in range(4):
+        n = len(calls)
+        x.feed(np.zeros(16000, np.float32))
+        end = time.monotonic() + 5
+        while len(calls) == n and time.monotonic() < end:
+            time.sleep(0.005)
+    assert len(calls) == 4 and not failed and x.is_alive()
+    calls.clear()
+    x.stop()
+
+
+def test_listening_that_keeps_failing_is_reported():
+    from livetranslate.plugins.songs import Listener
+
+    def decode(audio):
+        raise RuntimeError("Grafikkarte weg")
+    failed = []
+    x = Listener(lambda: decode, lambda w: None, failed.append, lambda t: None)
+    x.active = True
+    x.start()
+    import time
+    end = time.monotonic() + 5
+    while not failed and time.monotonic() < end:
+        x.feed(np.zeros(16000, np.float32))
+        time.sleep(0.005)
+    assert failed == ["RuntimeError: Grafikkarte weg"]

@@ -10,6 +10,8 @@ Texte zusammen. Zwei Ursachen begrenzten die Qualität:
 2. **Fensterschnitt:** Whisper liefert für anders geschnittene Fenster anderen Text. Selbst ein
    perfektes Zusammenfügen kann deshalb keinen Offline-Lauf reproduzieren.
 
+Dateinamen ohne Pfad liegen in `livetranslate/asr/`.
+
 ## Verfahren (`seek_stream.py`)
 
 faster-whisper dekodiert eine Datei schrittweise: Fenster dekodieren, vollständige Segmente
@@ -30,8 +32,12 @@ faster-whisper dekodiert eine Datei schrittweise: Fenster dekodieren, vollständ
 
 Mit `--model cohere` schneidet `cohere_step.py` an der leisesten Stelle zwischen 8 und 24 s. Das
 hängt nur vom Audio im Fenster ab, Pegel und Nachführen spielen keine Rolle. Live und
-`fuse_file.py` ergeben **bitgleichen Text** (geprüft: 5 min Vortrag in Echtzeit, 736 Wörter;
-Rechenzeit pro Takt höchstens 2,9 s auf der T550, kein Rückstand). Modellwahl: `docs/MODELLE.md`.
+`livetranslate file` ergeben **bitgleichen Text** (geprüft am 31.12.2026: ganzer Vortrag, 33 min, 5365 Wörter, mit
+doppeltem Tempo ohne Rückstand; mit vierfachem Tempo kam die T550 nicht nach und verwarf Ton).
+
+Selten verfängt sich das Modell in einer Wiederholung, vor allem bei Gesang (5 von 155 Fenstern). transcribe.cpp meldet dann
+einen Fehler. `CohereStep.decode` teilt das Fenster an der leisesten Stelle und liest beide Hälften; auch das hängt nur vom
+Audio ab. Modellwahl: `docs/MODELLE.md`.
 
 ## Geringe Latenz: `--fast`
 
@@ -93,28 +99,34 @@ Fenstern): Cohere braucht Vorgeschichte, aber kaum Zukunft.
 
 ## Übersetzen und Vorlesen: `--translate`, `--speak`
 
-`interpret.py` schneidet den fertigen Text in Sätze, übersetzt sie mit NLLB-200 600M und liest sie mit
-Piper vor. Beides rechnet auf der CPU. Zwei Sprachen auf einem Gerät kommen links und rechts.
+`speech.py` schneidet den fertigen Text in Sätze und liest Übersetzungen mit Piper vor, `translate/` übersetzt. Mit den
+Standardmodellen rechnet beides auf der CPU. Zwei Sprachen auf einem Gerät kommen links und rechts.
 
 - Ein Satz endet an `. ! ?` (nicht nach Abkürzungen), nach 2 s Pause oder nach 30 Wörtern. Füllwörter
   ("äh", "ähm") werden vor dem Übersetzen entfernt.
 - Bei Rückstand spricht die Stimme 1,2- bis 1,4-mal so schnell. Es wird kein Satz ausgelassen.
 - Mit `--rolling` benutzen: Im Standard ist der Text erst nach 20-23 s endgültig.
 - Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
+- **Glossar:** Begriffe werden vor dem Übersetzen durch Platzhalter ersetzt. Opus-MT zerstörte `⟦G0⟧` in 8 von 8 Sätzen,
+  `XG0` überstand alle 8. Geht ein Platzhalter doch verloren, wird der Satz ohne Schutz übersetzt.
 
-chrF gegen FLEURS (80 Sätze aus `tune`, höher ist besser, `tools/eval_translate.py`):
+Modellvergleich: `docs/MODELLE.md`.
 
-| | Englisch | Spanisch | CPU je Satz, beide Sprachen |
-|---|---|---|---|
-| Quellsprache falsch markiert (Fehler bis 28.12.2026, 40 Sätze) | 40,7 | 33,2 | |
-| **Beam 1 (Standard)** | **66,1** | **50,1** | 1,3 s |
-| Beam 2 | 66,1 | 50,9 | 1,5 s |
+## Songs: dem Gesang folgen
 
-Der Fehler lag in `livetranslate/translate.py`: `encode(..., src_lang=...)` wird vom Tokenizer
-ignoriert, deutscher Text ging als Englisch ins Modell. Er betraf auch die Zwei-Pass-Untertitel.
+`plugins/songs` hört alle 0,8 s mit Cohere Nano auf die letzten 6 s und sucht die gehörten Wörter im Liedtext
+(`follower.py`). Gemessen mit `tools/eval_songs.py` auf reinem Gesang (GTSinger, je eine Solostimme, nur lokal, Lizenz
+CC-BY-NC-SA). Richtig heißt: Die gesungene oder schon die nächste Zeile ist markiert.
 
-Grenze: Freie Rede mit langen, verschachtelten Sätzen übersetzt NLLB 600M holprig und manchmal falsch.
-Lizenz: NLLB ist nur für nichtkommerzielle Nutzung frei (CC-BY-NC 4.0).
+| Song | Dauer | richtige Zeile |
+|---|---|---|
+| Strophen abwechselnd deutsch, englisch, spanisch | 124 s | 95 % der Zeit |
+| deutsch | 72 s | 99 % |
+| englisch | 109 s | 91 % |
+| spanisch | 90 s | 85 % |
+
+Die Fehler sind Verspätungen am Zeilenanfang, meist 1-3 s, einmal 8 s; falsche Sprünge gab es nicht. Ein Lauf dauert auf der T550 0,2 bis
+0,4 s. Nicht gemessen: Gemeindegesang, Hall, Begleitinstrumente.
 
 ## Messwerte Whisper
 
@@ -130,7 +142,7 @@ unverändertes faster-whisper über das ganze Audio mit denselben Optionen (`chu
 
 ¹ Ausgaben vom 14. November aus `bench_vortrag_out/`.
 
-Der Wert gilt auch für das echte Programm in Echtzeit (`livetranslate.py --file`, 33 min mit
+Der Wert gilt auch für das echte Programm in Echtzeit (`livetranslate --file`, 33 min mit
 Vorschau): 0,50 %, kein Chunk verworfen. Auf der T550 dauert ein Takt dabei im Median 3,6 s, also
 länger als das Update-Intervall; Vorschauen fallen deshalb regelmäßig aus.
 

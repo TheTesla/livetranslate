@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ohne Angaben (Doppelklick): Bedienseite im Browser. Sonst die Kommandozeile.
+here=$(dirname "$(readlink -f "$0")")
+export LIVETRANSLATE_PORTAUDIO="$here/usr/lib/libportaudio.so.2"
+[ $# -gt 0 ] || set -- web
+exec "$here/usr/python/bin/python3" -I -B -m livetranslate "$@"

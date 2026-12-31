@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LiveTranslate
+Comment=Sprache live mitschreiben, übersetzen und vorlesen
+Comment[en]=Transcribe, translate and read out speech live
+Exec=livetranslate
+Icon=livetranslate
+Terminal=false
+Categories=AudioVideo;Audio;

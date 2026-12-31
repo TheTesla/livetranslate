@@ -3,7 +3,7 @@
 Kommandozeile, Weboberfläche und Plugins steuern nur die Session und lesen ihre Ereignisse:
 
   state        {state}: loading, running, stopping, stopped
-  progress     {text}: was gerade geladen wird
+  progress     {text, download?}: was gerade geladen wird; download: laufender Stand beim Herunterladen
   tick         {time, compute_s, lag}: ein Takt ist gerechnet; lag: wartende Takte
   final        {text}: neue fertige Wörter, ändern sich nie wieder
   preview      {text}: noch nicht fertiger Rest
@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from livetranslate import translate
+from livetranslate import download, translate
 from livetranslate.asr.fast_preview import FastPreview
 from livetranslate.asr.fuse import Fusion, FusionWorker, FWord, ModelSpec
 from livetranslate.asr.rolling import RollingStreamer
@@ -230,7 +230,8 @@ class Session:
         self._emit("state", state="loading")
         self._sinks, self._voices, self._sentences = [], {}, None
         try:
-            self._load()
+            with download.report_to(lambda text: self._emit("progress", text=text, download=True)):
+                self._load()
             if not self._stop.is_set():
                 self._record()
         except Exception as e:

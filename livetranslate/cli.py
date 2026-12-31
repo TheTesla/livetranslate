@@ -110,7 +110,8 @@ class Console:
     def __call__(self, e) -> None:
         d = e.data
         if e.kind == "progress":
-            print(d["text"], flush=True)
+            if not d.get("download"):       # den Balken zeichnet der Download selbst
+                print(d["text"], flush=True)
         elif e.kind == "state" and d["state"] == "running":
             print("Bereit. Strg+C beendet.\n", flush=True)
         elif e.kind == "final":

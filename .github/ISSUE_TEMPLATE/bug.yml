@@ -1,0 +1,26 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert, was hast du erwartet? / What happened, what did you expect?
+      description: Bitte keine privaten Aufnahmen oder Texte anhängen. / Please do not attach private recordings or texts.
+    validations: {required: true}
+  - type: textarea
+    id: how
+    attributes:
+      label: Befehl oder Schritte / Command or steps
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes:
+      label: Ausgabe im Terminal / Terminal output
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Version, Betriebssystem, Grafikkarte / Version, OS, graphics card
+      placeholder: livetranslate 0.2.0 (AppImage), Ubuntu 24.04, NVIDIA T550 4 GB
+    validations: {required: true}

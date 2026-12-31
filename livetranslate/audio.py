@@ -4,6 +4,8 @@ Geladen wird mit soundfile, nicht mit PyAV: Live und offline müssen bitgleiches
 """
 from __future__ import annotations
 
+import ctypes.util
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -24,9 +26,23 @@ def load_audio(path: str) -> np.ndarray:
     return np.ascontiguousarray(data, dtype=np.float32)
 
 
-def _sounddevice():
+def _import_sounddevice():
     import sounddevice
     return sounddevice
+
+
+def _sounddevice():
+    """sounddevice laden. Das AppImage bringt PortAudio mit, falls das System keines hat."""
+    find, own = ctypes.util.find_library, os.environ.get("LIVETRANSLATE_PORTAUDIO")
+    if own:
+        ctypes.util.find_library = lambda name: find(name) or (own if name == "portaudio" else None)
+    try:
+        return _import_sounddevice()
+    except OSError as e:
+        raise RuntimeError(f"Für Mikrofon und Lautsprecher fehlt PortAudio ({e}). Unter Debian und Ubuntu: "
+                           "sudo apt install libportaudio2") from None
+    finally:
+        ctypes.util.find_library = find
 
 
 @dataclass(frozen=True)

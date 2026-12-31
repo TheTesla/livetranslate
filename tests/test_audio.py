@@ -51,3 +51,34 @@ def test_devices_mark_defaults(monkeypatch):
     a, b = audio.devices()
     assert (a.id, a.name, a.outputs, a.default_out, a.default_in) == (0, "Kopfhörer", 2, True, False)
     assert (b.id, b.inputs, b.default_in) == (1, 1, True)
+
+
+def test_bundled_portaudio_is_used_when_the_system_has_none(monkeypatch):
+    import ctypes.util
+    import sys
+    import types
+
+    from livetranslate import audio
+    asked = {}
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: None)
+    monkeypatch.setenv("LIVETRANSLATE_PORTAUDIO", "/app/libportaudio.so.2")
+    monkeypatch.delitem(sys.modules, "sounddevice", raising=False)
+
+    def fake_import():
+        asked["found"], asked["other"] = ctypes.util.find_library("portaudio"), ctypes.util.find_library("x")
+        return types.ModuleType("sounddevice")
+    monkeypatch.setattr(audio, "_import_sounddevice", fake_import)
+    audio._sounddevice()
+    assert asked == {"found": "/app/libportaudio.so.2", "other": None}
+    assert ctypes.util.find_library("portaudio") is None        # danach wieder wie vorher
+
+
+def test_missing_portaudio_names_the_package(monkeypatch):
+    from livetranslate import audio
+
+    def missing():
+        raise OSError("PortAudio library not found")
+    monkeypatch.setattr(audio, "_import_sounddevice", missing)
+    monkeypatch.delenv("LIVETRANSLATE_PORTAUDIO", raising=False)
+    with pytest.raises(RuntimeError, match="libportaudio2"):
+        audio._sounddevice()

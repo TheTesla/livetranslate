@@ -1,126 +1,93 @@
 # LiveTranslate
 
-Zwei-Pass-Live-Untertitel mit Übersetzung, komplett lokal:
+[English version](README.en.md)
 
-```
-Mikrofon/Datei (16 kHz mono)
-      │
-      ▼
-Silero-VAD (ONNX, CPU) ── Sprechstart/-ende-Ereignisse
-      │
-      ▼
-Schnelles ASR (faster-whisper small, int8)        ← läuft alle ~0,6 s auf dem
-      │                                             offenen Segment
-      │  stabile Wörter (Prefix-Agreement)
-      ├──→ LIVE-Untertitel: wächst Wort für Wort
-      ├──→ LIVE-Übersetzung: NLLB-600M CT2, entprellt (0,7 s)
-      │
-      ▼
-Segmentierer: Satzende (. ! ? …) ODER Pause ≥ 1 s
-      │  schneidet das Original-Audio des Segments aus
-      ▼
-Langsames, genaueres ASR (faster-whisper medium)
-      │  bekommt nur das fertige Audiosegment
-      ├──→ FINAL-Untertitel: ersetzt die Wort-für-Wort-Zeile satzweise
-      └──→ FINALE Übersetzung pro Zielsprache (+ Glossar protect-and-substitute)
-```
+Schreibt gesprochene Sprache live mit, übersetzt sie und liest die Übersetzung vor. Alles rechnet auf dem eigenen
+Rechner, es gehen keine Aufnahmen und keine Texte ins Internet.
 
-Die Fehler des schnellen Modells propagieren **nicht** in den finalen Text —
-das große Modell bekommt immer das Original-Audio, nie den Streaming-Text.
+![Bedienseite: links die Einstellungen, rechts Deutsch, Englisch und Spanisch nebeneinander](docs/bild-bedienung.png)
 
-## Streaming-STT ohne Übersetzung (`livetranslate.py`)
+- **Mitschreiben** mit rund 3 % Wortfehlern auf vorgelesenem Deutsch, live genauso gut wie bei einer fertigen Datei
+- **Übersetzen** aus Deutsch nach Englisch, Spanisch, Französisch, Italienisch; dazu Englisch, Spanisch und Französisch
+  als gesprochene Sprache mit weniger Zielen
+- **Vorlesen**, auch zwei Sprachen gleichzeitig: auf dem linken und rechten Kanal oder auf zwei Geräten
+- **Glossar** für Namen und Fachwörter: korrigiert falsch Gehörtes und legt Übersetzungen fest
+- **Zuhörerseite** (Plugin): Zuhörer lesen und hören im WLAN am eigenen Handy mit
+- **Songs** (Plugin): Liedtexte für den Beamer, die dem Gesang folgen, auch mit Strophen in wechselnden Sprachen
+- Bedienung im Browser, im eigenen Fenster oder auf der Kommandozeile
 
-Eigenständiges Skript (Standard: Cohere Transcribe 2, 24 s Kontext, Update alle 3 s). Der fertige
-Text ist derselbe wie bei einer Datei-Transkription mit `fuse_file.py`. Details:
-[docs/STREAMING.md](docs/STREAMING.md), Modellvergleich: [docs/MODELLE.md](docs/MODELLE.md).
+## Ausprobieren
+
+**Linux, ohne Installation:** Die Datei `LiveTranslate-…-x86_64.AppImage` von der
+[Release-Seite](https://github.com/TheTesla/livetranslate/releases/latest) laden, in den Dateieigenschaften „Als Programm
+ausführen“ einschalten und doppelklicken. Die Bedienseite öffnet sich im Browser.
+
+**Mit pip** (Python 3.10 oder neuer):
 
 ```bash
-.venv/bin/python livetranslate.py                                  # Mikrofon
-.venv/bin/python livetranslate.py --fast                           # geringe Latenz, zweites Modell für die Vorschau
-.venv/bin/python livetranslate.py --rolling                        # Text nach wenigen Sekunden endgültig, etwas ungenauer
-.venv/bin/python livetranslate.py --rolling --speak en,es          # dazu Übersetzung, vorgelesen: Englisch links, Spanisch rechts
-.venv/bin/python livetranslate.py --rolling --translate en,es      # Übersetzung nur als Text
-.venv/bin/python livetranslate.py --rolling --speak en=5,es=7      # je Sprache ein Ausgabegerät (Nummern: python -m sounddevice)
-.venv/bin/python livetranslate.py --model large-v3-turbo           # Whisper statt Cohere
-.venv/bin/python fuse_file.py vortrag.wav --out text.txt           # Datei, so schnell wie möglich
+sudo apt install libportaudio2          # nur Linux: Zugriff auf Mikrofon und Lautsprecher
+python3 -m venv livetranslate && cd livetranslate
+bin/pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
+bin/livetranslate web
 ```
 
-## Installation
+Beim ersten Start lädt das Programm die Modelle: 2,4 GB für die Erkennung und je Sprache rund 150 MB für die Übersetzung und
+60 MB für die Stimme. Danach geht alles ohne Internet.
+
+## Voraussetzungen
+
+| | |
+|---|---|
+| Grafikkarte | mit Vulkan und 4 GB Speicher; entwickelt auf einer NVIDIA T550 (Laptop) |
+| ohne Grafikkarte | geht, aber die Erkennung kommt auf vielen Rechnern live nicht nach |
+| Betriebssystem | entwickelt und getestet unter Linux; Windows und macOS sind ungetestet |
+
+## Benutzen
 
 ```bash
-python3.12 -m venv .venv
-.venv/bin/pip install -e .
-# oder ohne Installation:
-.venv/bin/pip install -r requirements.txt
+livetranslate web                                   # Bedienseite im Browser
+livetranslate gui                                   # dieselbe Seite im eigenen Fenster
+livetranslate --rolling                             # Mikrofon mitschreiben, im Terminal
+livetranslate --rolling --speak en,es               # dazu Englisch links, Spanisch rechts vorlesen
+livetranslate --rolling --speak en=5,es=7           # je Sprache ein Ausgabegerät
+livetranslate devices                               # Nummern der Geräte
+livetranslate file vortrag.wav --srt vortrag.srt --translate en     # Datei, so schnell wie möglich
+livetranslate --help
 ```
 
-Beim ersten Start werden geladen: Whisper `small` (~460 MB) und `medium`
-(~1,5 GB) sowie NLLB-600M-CT2-int8 (~600 MB) aus dem HuggingFace-Cache.
+Beim Vorlesen Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
 
-## Nutzung
+**Welches Verfahren?**
 
-Mikrofon (Live):
-
-```bash
-.venv/bin/livetranslate                     # config.yaml verwenden
-.venv/bin/livetranslate --targets eng_Latn,fra_Latn --pause 1.0
-.venv/bin/livetranslate --fast-model base --final-model large-v3-turbo   # GPU-Tipp
-```
-
-Datei als Live-Stream (Smoke-Test, `--speed 0` = so schnell wie möglich):
-
-```bash
-.venv/bin/livetranslate-file test.wav --source de --targets eng_Latn
-```
-
-## Ausgabe
-
-- Konsole: `[LIVE]`-Zeile wächst wortweise (Quelle + Live-Übersetzung),
-  `[### reason]`-Blöcke sind die finalen Sätze mit Übersetzungen.
-- `out/livetranslate.srt` — finale Quellsprache-Untertitel
-- `out/livetranslate.<ziel>.srt` — finale Untertitel pro Zielsprache
-- `out/transcript.jsonl` — jedes Partial- und Final-Event (für Auswertung)
-
-## Konfiguration (`config.yaml`)
-
-| Schlüssel | Bedeutung | Default |
+| | Text steht fest nach | Wortfehler (FLEURS `dev`) |
 |---|---|---|
-| `segmenter.pause_finalize_s` | Pause, die ein Segment abschließt | `1.0` |
-| `segmenter.sentence_finalize` | Satzzeichen schließen sofort ab | `true` |
-| `fast_asr.model` / `final_asr.model` | Modellgrößen | `small` / `medium` |
-| `fast_asr.recompute_interval_s` | Intervall der Partial-Dekodierung | `0.6` |
-| `translation.live_debounce_s` | Mindestabstand Live-Übersetzungen | `0.7` |
-| `languages.source` / `targets` | Quellsprache (ISO) / Ziele (FLORES-200) | `de` / `eng_Latn` |
+| Schnell endgültig (`--rolling`) | etwa 4 s | 3,5 % |
+| Am genauesten (Standard im Terminal) | etwa 20 s | 3,1 % |
 
-GPU (RTX 4000): `final_asr: {model: large-v3-turbo, compute_type: float16,
-device: cuda}` und `translation: {compute_type: float16, device: cuda}` —
-dann sind auch `beam_size: 5` im Fast-Pass und kürzere Intervalle machbar.
+**Glossar:** auf der Bedienseite oder als CSV-Datei mit `--glossary`, Beispiel: [examples/glossar.csv](examples/glossar.csv).
 
-## Glossar (`glossary.json`)
+**Songs:** Auf der Bedienseite einschalten, Texte laden ([Beispiel](examples/lied.txt)) und „Anzeige für Beamer“ öffnen. Mit
+Pfeiltasten lässt sich jederzeit von Hand weiterschalten. Im Test mit einzelnen Sängerinnen und Sängern ohne Band war 85 bis
+99 % der Zeit die richtige Zeile zu sehen. Mit einer singenden Gemeinde ist es noch nicht gemessen.
 
-```json
-{"glossary": {"LoRaWAN": {"eng_Latn": "LoRaWAN"}}}
-```
+## Grenzen
 
-Begriffe werden vor der Übersetzung per Platzhalter geschützt und danach
-restauriert, damit NLLB sie nicht zerlegt. Die Begriffe dienen zusätzlich als
-`initial_prompt` für die Whisper-Modelle.
+- Die Übersetzung arbeitet Satz für Satz. Lange, verschachtelte freie Rede wird holprig und manchmal falsch übersetzt.
+- `--translator hy-mt3` übersetzt freie Rede besser, braucht aber [Ollama](https://ollama.com) und eine schnellere Grafikkarte.
+- Vor festgelegten Glossar-Übersetzungen kann der Artikel falsch sein („an heat pump“), denn der Übersetzer sieht nur einen Platzhalter.
+- Eigennamen sind die häufigste Fehlerquelle der Erkennung. Dafür ist das Glossar da.
 
-## Tests
+Messwerte und Verfahren: [docs/STREAMING.md](docs/STREAMING.md), Modellvergleich: [docs/MODELLE.md](docs/MODELLE.md).
 
-```bash
-.venv/bin/python -m pytest tests/ -q          # Einheiten + Pipeline-Stubs
-.venv/bin/python -m pytest tests/test_core.py -q   # ohne Modell-Downloads
-```
+## Sicherheit
 
-## Architektur-Entscheidungen
+Die Bedienseite ist nur auf dem eigenen Rechner erreichbar. Die Zuhörerseite ist aus, bis man sie einschaltet; dann kann jeder
+im selben Netz mitlesen, aber nichts bedienen. Die Verbindung ist unverschlüsselt. Mehr: [SECURITY.md](SECURITY.md).
 
-- **Stabile Wörter statt Rohhypothesen:** angezeigt wird nur der Präfix, dem
-  zwei aufeinanderfolgende Dekodierläufe zustimmen (LocalAgreement-Prinzip) —
-  der Untertitel wächst ruhig wortweise statt zu flackern.
-- **Final-Pass asynchron:** das langsame Modell blockiert den Live-Pfad nie;
-  die finale Zeile ersetzt die Live-Zeile, sobald sie da ist.
-- **Audio-Segment statt Text:** der Final-Pass re-dekodiert das Original-Audio
-  des Segments (Satzanfang/-ende aus dem Segmentierer).
-- **Ein Übersetzungsmodell für alle Ziele:** NLLB bekommt die Zielsprache als
-  Decoder-Präfix pro Aufruf — kein Modellwechsel, keine Modellkopien.
+## Mitmachen und Lizenz
+
+[CONTRIBUTING.md](CONTRIBUTING.md) erklärt den Einstieg, [docs/PLUGINS.md](docs/PLUGINS.md) eigene Plugins.
+
+LiveTranslate ist freie Software unter der [AGPL-3.0](LICENSE) oder neuer, auch für kommerzielle Nutzung. Wer eine geänderte
+Fassung weitergibt oder über das Netz anbietet, muss deren Quelltext anbieten. Modelle und Stimmen haben eigene Lizenzen, siehe
+[THIRD_PARTY.md](THIRD_PARTY.md); alle voreingestellten erlauben kommerzielle Nutzung.

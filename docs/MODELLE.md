@@ -100,3 +100,20 @@ Unterschied auf frischem Text: +0,08 Punkte (95-%-Bereich -0,36 bis +0,52), also
 Gemma verbessert Namen ("Casabranca" -> "Casablanca"), ersetzt aber auch Richtiges ("Auckland" ->
 "Oakland", "hebräischen" -> "jüdischen"). Ein größeres Sprachmodell ist nicht getestet.
 `fleurs_dev` ist damit für die Nachkorrektur verbraucht (`tools/make_fleurs_dev.py`).
+
+## Übersetzung (31.12.2026)
+
+Deutsch nach Englisch und Spanisch, 80 Sätze aus FLEURS `tune` (chrF, höher ist besser, `tools/eval_translate.py`) und 24 Sätze
+freie Rede aus einem Vortrag, von Hand gelesen.
+
+| Modell | en | es | je Satz, beide Sprachen | Lizenz | Befund |
+|---|---|---|---|---|---|
+| **Opus-MT** (Standard) | **68,1** | **50,3** | 0,7 s, CPU | Apache-2.0 | erfindet nichts, freie Rede manchmal holprig |
+| Hy-MT3 1.8B (Q4) | 67,7 | 51,8 | 3,1 s, T550 heiß | Apache-2.0 | beste freie Rede, 2 missglückte Sätze |
+| SalamandraTA 2B (Q4) | 67,4 | 50,2 | nicht verwertbar | Apache-2.0 | "über 50 Grad" wurde "over 100 degrees" |
+| LMT-60 1.7B (Q4) | 66,5 | 48,9 | nicht verwertbar | Apache-2.0 | schwächer als Opus-MT |
+| NLLB-200 600M | 65,8 | 50,3 | 3,0 s, CPU | **CC-BY-NC** | erfindet ganze Sätze ("The Commission has already taken …") |
+
+Hy-MT3 läuft über Ollama auf der Grafikkarte neben der Erkennung. Auf der T550 ist es für zwei Sprachen live zu langsam, auf
+stärkerer Hardware die bessere Wahl: `--translator hy-mt3`. Nicht gemessen: Hy-MT3 7B, MADLAD-400. HY-MT1.5 ist in der EU
+nicht lizenziert.

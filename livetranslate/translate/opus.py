@@ -1,6 +1,7 @@
 """Opus-MT (Helsinki-NLP, Apache-2.0): ein kleines Modell je Sprachpaar, schnell auf der CPU."""
 from __future__ import annotations
 
+from livetranslate import download
 from livetranslate.extras import MissingExtra
 
 # Fertig für CTranslate2 umgewandelte Modelle mit fester Fassung: (Quelle, Ziel) -> Revision
@@ -26,9 +27,8 @@ class _Pair:
             import sentencepiece
         except ImportError:
             raise MissingExtra("Die Übersetzung", "translate") from None
-        from huggingface_hub import snapshot_download
-        path = snapshot_download(f"gaudi/opus-mt-{source}-{target}-ctranslate2", revision=MODELS[source, target],
-                                 allow_patterns=["*.json", "*.bin", "*.spm"])
+        path = download.folder(f"gaudi/opus-mt-{source}-{target}-ctranslate2", MODELS[source, target],
+                               ["*.json", "*.bin", "*.spm"])
         self._model = ctranslate2.Translator(path, device="cpu", compute_type="int8", intra_threads=4)
         self._source = sentencepiece.SentencePieceProcessor(f"{path}/source.spm")
         self._target = sentencepiece.SentencePieceProcessor(f"{path}/target.spm")
