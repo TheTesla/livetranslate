@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from livetranslate.asr.cohere_step import CohereStep, quiet_cut  # noqa: E402
-from livetranslate.asr.seek_stream import HOP, SR, SeekStreamer  # noqa: E402
+from livetranslate.asr.cohere_step import CohereStep, quiet_cut
+from livetranslate.asr.seek_stream import HOP, SR, SeekStreamer
 
 
 def speech(seconds, pauses, seed=0):

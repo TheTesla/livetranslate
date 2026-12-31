@@ -4,8 +4,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from step_cache import CachedStep  # noqa: E402
-from livetranslate.asr.seek_stream import TimedWord  # noqa: E402
+from step_cache import CachedStep
+from livetranslate.asr.seek_stream import TimedWord
 
 
 class Step:

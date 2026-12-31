@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from livetranslate.extras import MissingExtra
 from livetranslate.paths import model_dir
 
 VOICES = {"en": "en_US-ljspeech-medium", "es": "es_ES-davefx-medium", "fr": "fr_FR-siwis-medium",
@@ -80,13 +81,13 @@ class SentenceSplitter:
         return self._take(len(self.words))
 
 
-def parse_targets(text: str) -> dict[str, str]:
+def parse_targets(text: str, possible=VOICES) -> dict[str, str]:
     """"en,es=kopfhoerer" -> {"en": "", "es": "kopfhoerer"}"""
     out = {}
     for part in filter(None, (p.strip() for p in text.split(","))):
         lang, _, sink = part.partition("=")
-        if lang not in VOICES:
-            raise ValueError(f"Sprache {lang!r} unbekannt, möglich: {', '.join(VOICES)}")
+        if possible is not None and lang not in possible:
+            raise ValueError(f"Sprache {lang!r} unbekannt, möglich: {', '.join(possible)}")
         out[lang] = sink
     return out
 
@@ -115,7 +116,7 @@ class Speaker:
                                        device=self.device, callback=self.callback)
         self._stream.start()
 
-    def callback(self, out, frames, time_info, status) -> None:  # noqa: ANN001
+    def callback(self, out, frames, time_info, status) -> None:
         out.fill(0)
         with self._lock:
             for k, lang in enumerate(self.langs):
@@ -194,7 +195,7 @@ class PiperTts:
         try:
             from piper_tts import PiperVoice, SynthesisConfig
         except ImportError:
-            raise RuntimeError('Sprachausgabe fehlt. Installieren mit: pip install "livetranslate[speech]"') from None
+            raise MissingExtra("Die Sprachausgabe", "speech") from None
         voice, folder = VOICES[lang], model_dir() / "piper"
         path = folder / f"{voice}.onnx"
         if not path.exists():

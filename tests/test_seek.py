@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from livetranslate.asr.seek_stream import HOP, MARGIN, SR, SeekStreamer, TimedWord  # noqa: E402
+from livetranslate.asr.seek_stream import HOP, MARGIN, SR, SeekStreamer, TimedWord
 
 CTX = 24.0
 

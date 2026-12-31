@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from livetranslate.asr.fuse import Fusion, FWord, clean, fuse_all  # noqa: E402
+from livetranslate.asr.fuse import Fusion, FWord, clean, fuse_all
 
 
 def ws(text, t0=0.0, prob=0.9, gap=0.4):

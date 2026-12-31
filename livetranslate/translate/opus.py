@@ -1,6 +1,8 @@
 """Opus-MT (Helsinki-NLP, Apache-2.0): ein kleines Modell je Sprachpaar, schnell auf der CPU."""
 from __future__ import annotations
 
+from livetranslate.extras import MissingExtra
+
 # Fertig für CTranslate2 umgewandelte Modelle mit fester Fassung: (Quelle, Ziel) -> Revision
 MODELS = {
     ("de", "en"): "7134d80efb6dbc284567cbeb55a517dc2974f722",
@@ -19,8 +21,11 @@ class _Pair:
     def __init__(self, source: str, target: str):
         from livetranslate.asr.cuda import preload
         preload()
-        import ctranslate2
-        import sentencepiece
+        try:
+            import ctranslate2
+            import sentencepiece
+        except ImportError:
+            raise MissingExtra("Die Übersetzung", "translate") from None
         from huggingface_hub import snapshot_download
         path = snapshot_download(f"gaudi/opus-mt-{source}-{target}-ctranslate2", revision=MODELS[source, target],
                                  allow_patterns=["*.json", "*.bin", "*.spm"])

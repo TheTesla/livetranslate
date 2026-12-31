@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from livetranslate.asr.rolling import RollingCommit, RollingStreamer, join_index, missing_part  # noqa: E402
-from livetranslate.asr.seek_stream import SR, TimedWord  # noqa: E402
+from livetranslate.asr.rolling import RollingCommit, RollingStreamer, join_index, missing_part
+from livetranslate.asr.seek_stream import SR, TimedWord
 
 
 def talk(n, seed):
@@ -88,7 +88,7 @@ def test_streamer_is_complete_and_never_changes_finished_text_even_with_backlog(
 
 
 def test_rolling_streamer_offers_everything_the_live_loop_uses():
-    source = (Path(__file__).resolve().parents[1] / "livetranslate.py").read_text()
+    source = (Path(__file__).resolve().parents[1] / "livetranslate" / "session.py").read_text()
     used = set(re.findall(r"\bstreamer\.(\w+)", source))
     st = RollingStreamer(lambda audio: [])
     assert used and not [name for name in used if not hasattr(st, name)]
