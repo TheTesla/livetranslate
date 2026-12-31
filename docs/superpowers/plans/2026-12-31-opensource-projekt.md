@@ -16,7 +16,8 @@
 - Fertiger Text wird nie geändert. Zeit kommt aus der Sample-Zahl, nie aus der Wanduhr.
 - `decode_options()` bleibt die einzige Stelle für Whisper-Optionen.
 - Bedienserver nur auf `127.0.0.1`. Nur der Zuhörerserver darf ins WLAN.
-- Eigener Code Apache-2.0. Piper (GPL-3.0) nur über `[speech]`, NLLB (CC-BY-NC) nur auf ausdrückliche Wahl.
+- Eigener Code AGPL-3.0-or-later (`license = "AGPL-3.0-or-later"`). Piper (GPL-3.0) nur über `[speech]`, NLLB (CC-BY-NC) nur auf ausdrückliche Wahl.
+- Bedien- und Zuhörerseite zeigen den Link "Quelltext" aus `paths.source_url() -> str` (`$LIVETRANSLATE_SOURCE_URL`, sonst das GitHub-Repository).
 - Seiten ohne CDN und ohne Build-Schritt. Texte nur über `textContent`.
 - Kommentare, Ausgaben und Oberfläche deutsch; README deutsch und englisch.
 - Kein Push, kein Release ohne Zustimmung. GPU-Läufe nacheinander.
@@ -41,6 +42,7 @@
 
 **Interfaces (Produces):**
 - `paths.model_dir() -> Path`: `$LIVETRANSLATE_MODELS`, sonst `<repo>/models` falls vorhanden, sonst `~/.cache/livetranslate/models`
+- `paths.source_url() -> str`
 - `audio.load_audio(path) -> np.ndarray` (float32, 16 kHz, mono; unverändert aus `tools/audio_io.py`)
 - `audio.devices() -> list[Device]`, `Device(id: int, name: str, inputs: int, outputs: int, default_in: bool, default_out: bool)`
 - `audio.Microphone(callback, device=None)`, `audio.FileStream(path, speed, callback, eof)`: beide `start()`, `stop()`
@@ -142,7 +144,7 @@
 
 Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau / Schnell endgültig), Sprachen, Ausgabegerät je Sprache, Start/Stopp, Glossar-Tabelle, Export; Vorschau grau; Warnleiste; hell und dunkel; ab 360 px Breite nutzbar; nur mitscrollen, wenn man unten ist.
 
-- [ ] Test `test_static_pages_load_nothing_external` (kein `http://`, `https://`, `innerHTML` in `static/`), `test_window_close_stops_session`
+- [ ] Test `test_source_link_is_shown` (Adresse kommt aus `/api/state`), `test_static_pages_load_nothing_external` (kein `http://`, `https://`, `innerHTML` in `static/`), `test_window_close_stops_session`
 - [ ] Umsetzen; im Browser prüfen: Datei starten, neu laden, Glossar ändern, SRT laden, Bildschirmfoto hell und dunkel; Commit
 
 ### Aufgabe 10: Plugin für Zuhörer

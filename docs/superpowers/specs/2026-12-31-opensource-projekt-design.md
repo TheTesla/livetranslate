@@ -14,7 +14,7 @@ Zuhörer gibt es nur als Option/Plugin. Eine Glossarfunktion ist gewünscht. Üb
 - Ein Programm, ein Name: `livetranslate` (Kommandozeile), `livetranslate file`, `livetranslate web`, `livetranslate gui`.
 - `pip install .` genügt für die Erkennung; Zusätze: `[translate]`, `[speech]`, `[web]`, `[gui]`, `[all]`.
 - Der fertige Text bleibt live und offline bitgleich (Cohere, ganzer Vortrag, `docs/STREAMING.md`).
-- Lizenz Apache-2.0, README deutsch und englisch, automatische Tests ohne GPU auf GitHub.
+- Lizenz AGPL-3.0-or-later, README deutsch und englisch, automatische Tests ohne GPU auf GitHub.
 
 ## Nicht-Ziele
 
@@ -94,7 +94,10 @@ eingefügt, nie als HTML. Dateien wählt man per Hochladen, Serverpfade nimmt di
 
 Standard wird das Modell, das bei der Messung vom 31.12.2026 auf `fleurs_tune` und freier Rede am besten
 abschneidet, unter kommerziell nutzbarer Lizenz. NLLB bleibt wählbar, mit Hinweis auf CC-BY-NC.
-Piper (GPL-3.0) ist nur über den Zusatz `[speech]` dabei und wird in `THIRD_PARTY.md` genannt.
+Der eigene Code steht unter AGPL-3.0-or-later (Vorgabe des Auftraggebers). Das verträgt sich mit Piper (GPL-3.0) und
+erlaubt kommerzielle Nutzung. Wer eine geänderte Fassung über das Netz anbietet, muss deren Quelltext anbieten: Bedien-
+und Zuhörerseite zeigen deshalb einen Link "Quelltext" (einstellbar für eigene Fassungen). Piper bleibt wegen der Größe ein
+Zusatz (`[speech]`). Modelle und Stimmen haben eigene Lizenzen, siehe `THIRD_PARTY.md`.
 
 ## Glossar
 
