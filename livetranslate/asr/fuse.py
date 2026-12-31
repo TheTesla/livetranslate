@@ -318,16 +318,25 @@ class ModelSpec:
                 raise ValueError(f"Modellangabe {text!r}: unbekannte Option {o!r}")
         return cls(name, dev, **kw)
 
-    def step(self, language: str, context_s: float, cpu_threads: int = 8):
-        """Modell laden und als Dekodierschritt für SeekStreamer liefern."""
-        if self.name in ("cohere", "cohere-nano"):
-            from livetranslate.asr.cohere_step import CohereStep, load_cohere
-            return CohereStep(load_cohere(self.device, name=self.name), language, context_s, cpu_threads)
+    @property
+    def is_cohere(self) -> bool:
+        return self.name in ("cohere", "cohere-nano")
+
+    def step(self, language: str, context_s: float, cpu_threads: int = 8, model=None):
+        """Dekodierschritt für SeekStreamer; model: schon geladenes Modell weiterbenutzen."""
+        model = model or self.load(cpu_threads)
+        if self.is_cohere:
+            from livetranslate.asr.cohere_step import CohereStep
+            return CohereStep(model, language, context_s, cpu_threads)
         from livetranslate.asr.seek_stream import WhisperStep, decode_options
-        return WhisperStep(self.load(cpu_threads),
-                           **decode_options(language, self.beam, context_s))
+        return WhisperStep(model, **decode_options(language, self.beam, context_s))
 
     def load(self, cpu_threads: int = 8):
+        if self.is_cohere:
+            from livetranslate.asr.cohere_step import load_cohere
+            return load_cohere(self.device, name=self.name)
+        from livetranslate.asr.cuda import preload
+        preload()
         from faster_whisper import WhisperModel
         return WhisperModel(self.name, device=self.device, compute_type=self.compute,
                             cpu_threads=cpu_threads)
