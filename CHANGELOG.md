@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.3.1 (31.12.2026)
 
 - Kommt der Rechner nicht nach, steht der aktuelle Verzug in der Leiste über dem Text, statt dass sich Meldungen ansammeln
 
