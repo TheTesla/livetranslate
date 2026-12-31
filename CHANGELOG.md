@@ -11,6 +11,7 @@ Aus den Versuchsskripten ist ein installierbares Programm geworden.
 - Zuhörerseite und Songs als Plugins, eigene Plugins über Entry Points
 - Untertitel (SRT) und Text je Sprache speichern
 - AppImage und pip-Paket
+- Beenden klappt auch, während ein Modell herunterlädt
 - Eine Wiederholungsschleife des Erkennungsmodells beendet die Aufnahme nicht mehr
 - Lizenz: AGPL-3.0-or-later
 - Entfernt: das alte Zwei-Pass-Programm mit `config.yaml` und die Demos 01 bis 06

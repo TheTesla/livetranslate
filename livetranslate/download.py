@@ -6,17 +6,19 @@ import time
 from contextlib import contextmanager
 
 EVERY_S = 1.0
+LOADING = "lädt Modell"         # so heißt ein Thread, solange er in report_to() steckt
 _here = threading.local()
 
 
 @contextmanager
 def report_to(callback):
     """Innerhalb des Blocks meldet dieser Thread Downloads als Text an callback."""
-    _here.callback = callback
+    thread = threading.current_thread()
+    name, thread.name, _here.callback = thread.name, LOADING, callback
     try:
         yield
     finally:
-        _here.callback = None
+        thread.name, _here.callback = name, None
 
 
 def _bar(name: str):

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -160,6 +161,8 @@ def _live(a, ap) -> int:
             break
         except KeyboardInterrupt:
             print("\nBeende …", flush=True)
+            if session.state == "loading":          # noch kein Text; ein Download wäre sonst nicht zu unterbrechen
+                os._exit(130)
             session.stop(drain=False)
     print(f"\nFertiger Text:\n{session.text}", flush=True)
     _write(a, session.text, session.lines, s.targets)

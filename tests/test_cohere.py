@@ -120,3 +120,13 @@ def test_full_graphics_memory_is_explained(monkeypatch, tmp_path):
     monkeypatch.setattr(transcribe_cpp, "backends", lambda: [SimpleNamespace(device_type="gpu")])
     with pytest.raises(RuntimeError, match="Speicher der Grafikkarte"):
         load_cohere("cuda", str(tmp_path / "m"))
+
+
+def test_library_chatter_stays_out_of_the_terminal(capfd):
+    from livetranslate.asr import cohere_step
+    cohere_step._quiet_library()
+    import transcribe_cpp
+    transcribe_cpp._log_thunk(1, b"sched buffer CPU\n", None)
+    transcribe_cpp._log_thunk(3, b"device lost\n", None)
+    err = capfd.readouterr().err
+    assert "sched buffer" not in err and "device lost" in err

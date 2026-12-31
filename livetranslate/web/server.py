@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import socket
 import threading
@@ -22,6 +23,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from livetranslate import __version__, translate
 from livetranslate.audio import devices
 from livetranslate.export import to_srt, to_text
+from livetranslate.download import LOADING
 from livetranslate.glossary import Glossary
 from livetranslate.paths import source_url
 from livetranslate.speech import VOICES
@@ -292,7 +294,10 @@ class Running:
     def close(self) -> None:
         self.quit()
         self.thread.join(10)
-        self.ctl.close()
+        done = self.ctl.close()
+        if not done or any(t.name == LOADING for t in threading.enumerate()):
+            print("Das Laden wird beim nächsten Start fortgesetzt.", flush=True)
+            os._exit(0)             # Downloads laufen in Threads, auf die Python sonst bis zum Ende wartet
 
 
 def already_running(port: int) -> bool:

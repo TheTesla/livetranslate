@@ -159,15 +159,16 @@ class Controller:
         if self.session:
             self.session.stop(drain)
 
-    def close(self) -> None:
+    def close(self) -> bool:
+        """Alles beenden. False: Ein Modell lädt noch, das lässt sich nicht unterbrechen."""
         self._closing = True
         self.plugins.close()
         self.listen(False)
         self.stop()
-        if self.session:
-            self.session.join(20)
+        done = self.session is None or self.session.join(0.5 if self.session.state == "loading" else 20)
         if self._own_dir:
             shutil.rmtree(self._own_dir, ignore_errors=True)
+        return done
 
     def _event(self, e: Event) -> None:
         if e.kind != "audio":           # Ton geht nur an Plugins, nicht durch den Ereignisstrom

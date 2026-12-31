@@ -61,7 +61,7 @@ class Listener(threading.Thread):
         with self._cond:
             self._stop_now = True
             self._cond.notify()
-        self.join(30)
+        self.join(30 if self.ready else 0.5)        # beim Laden nicht warten
 
     def run(self) -> None:
         try:

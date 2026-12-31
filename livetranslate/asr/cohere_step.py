@@ -7,6 +7,7 @@ hängt nur vom Audio im Fenster ab, live und offline ergeben daher denselben Tex
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -36,10 +37,17 @@ def quiet_cut(audio: np.ndarray, min_s: float = MIN_CUT_S) -> int:
     return (lo + int(np.argmin(smooth[lo:hi]))) * FRAME // HOP * HOP
 
 
+def _quiet_library() -> None:
+    """transcribe.cpp meldet sonst jeden Rechenschritt im Terminal. Fehler bleiben sichtbar."""
+    import transcribe_cpp as tc
+    tc.set_log_callback(lambda level, text: print(text.rstrip(), file=sys.stderr) if level == 3 else None)
+
+
 def load_cohere(device: str = "cuda", path: str | None = None, name: str = "cohere"):
     """device: 'cuda' = beste Grafikkarte (über Vulkan), sonst die eingebaute; 'igpu' = im Prozessor eingebaute
     Grafik, 'cpu' = Prozessor."""
     import transcribe_cpp as tc
+    _quiet_library()
     repo, filename, revision = FILES[name]
     file = Path(path) if path else MODEL_DIR / filename
     if not file.exists():

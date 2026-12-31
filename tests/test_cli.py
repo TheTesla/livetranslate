@@ -85,3 +85,60 @@ def test_version(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["--version"])
     assert e.value.code == 0 and __version__ in capsys.readouterr().out
+
+
+LOADING = """
+import sys, threading, time
+sys.path.insert(0, "tests")
+from fakes import FakeFactory
+from livetranslate import cli, session
+from livetranslate.web import controller, server
+class Slow(FakeFactory):
+    def streamer(self, settings):
+        from concurrent.futures import ThreadPoolExecutor       # wie beim Herunterladen: endet nicht mit dem Programm
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(time.sleep, 60).result()
+cli.ModelFactory = controller.ModelFactory = Slow
+"""
+
+
+def run_until(code, ready, act):
+    """Programm starten, auf eine Ausgabe warten, act(Prozess, Zeile), Dauer bis zum Ende messen."""
+    import subprocess
+    import time
+    p = subprocess.Popen([sys.executable, "-u", "-c", LOADING + code], stdout=subprocess.PIPE, text=True)
+    try:
+        line = next(x for x in p.stdout if ready in x)
+        act(p, line)
+        t0 = time.monotonic()
+        p.wait(15)
+        return time.monotonic() - t0
+    finally:
+        p.kill()
+
+
+def test_ctrl_c_works_while_a_model_is_loading(wav):
+    import signal
+    import time
+
+    def act(p, line):
+        time.sleep(0.3)
+        p.send_signal(signal.SIGINT)
+    assert run_until(f"sys.exit(cli.main(['--file', {wav!r}]))", "Lade cohere", act) < 5
+
+
+def test_quit_button_works_while_a_model_is_loading(tmp_path):
+    import json
+    import time
+    import urllib.request
+
+    def act(p, line):
+        url = line.split()[1].rstrip("/")
+
+        def post(path, body=b"{}"):
+            r = urllib.request.Request(url + path, data=body, headers={"Origin": url})
+            return urllib.request.urlopen(r, timeout=5).status
+        assert post("/api/start", json.dumps({"mode": "accurate", "mic": 9999}).encode()) == 200
+        time.sleep(0.5)
+        assert post("/api/quit") == 200
+    assert run_until("sys.exit(cli.main(['web', '--port', '0', '--no-browser']))", "Bedienseite", act) < 5

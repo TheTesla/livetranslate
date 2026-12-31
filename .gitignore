@@ -14,3 +14,5 @@ out_demo/
 energietag*.txt
 transkriptenergietag.txt
 debug_*.py
+build/
+dist/
