@@ -22,7 +22,7 @@ async function api(path, options = {}) {
 
 // ---------------------------------------------------------------- Zustand
 let page = {state: "stopped", lines: [], open: "", preview: "", targets: [], time: 0};
-let info = {languages: {opus: {de: []}}, voices: []}, devices = [], upload = null, last = 0;
+let info = {languages: {opus: {de: []}}, voices: []}, devices = [], upload = null, last = 0, ended = false;
 const saved = JSON.parse(localStorage.getItem("settings") || "{}");
 const chosen = {translate: new Set(saved.translate || ["en"]), speak: saved.speak || {}};
 
@@ -133,7 +133,7 @@ function connect() {
     if (e.kind === "plugins") renderPlugins(e.data.plugins);
     if (["final", "preview", "line", "translation"].includes(e.kind)) follow ? toEnd() : $("to-end").hidden = false;
   };
-  ws.onclose = () => { $("status-text").textContent = "Keine Verbindung zum Programm"; $("start").disabled = true; retry(1500); };
+  ws.onclose = () => { if (ended) return; $("status-text").textContent = "Keine Verbindung zum Programm"; $("start").disabled = true; retry(1500); };
 }
 function retry(ms) { setTimeout(() => load().catch(() => retry(1500)), ms); }
 
@@ -223,6 +223,12 @@ document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = store);
 $("save-lang").onchange = links;
 $("to-end").onclick = toEnd;
 $("scroll").onscroll = () => { if (nearEnd()) $("to-end").hidden = true; };
+$("quit").onclick = guard(async () => {
+  if (page.state !== "stopped" && !confirm("Es läuft noch eine Aufnahme. Trotzdem beenden?")) return;
+  await api("/api/quit", {method: "POST"});
+  ended = true;
+  document.body.replaceChildren(make("p", {id: "ended"}, "LiveTranslate ist beendet. Dieses Fenster kann geschlossen werden."));
+});
 $("settings").onsubmit = e => e.preventDefault();
 
 // ---------------------------------------------------------------- Glossar

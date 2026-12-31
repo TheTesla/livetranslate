@@ -221,3 +221,43 @@ def test_live_events_arrive(web, ctl, wav):
         while time.monotonic() < end and not (got and got[-1]["data"].get("state") == "stopped"):
             got.append(ws.receive_json())
     assert [e["data"]["text"] for e in got if e["kind"] == "line"] == ["Das ist gut.", "Wir fahren heute los."]
+
+
+def test_quit_button_ends_the_program(ctl):
+    asked = []
+    with TestClient(server.create_app(ctl, quit=lambda: asked.append(1)), base_url=LOCAL, headers={"origin": LOCAL}) as c:
+        assert c.post("/api/quit").status_code == 200
+        assert asked == [1]
+        assert c.post("/api/quit", headers={"origin": "http://evil.example"}).status_code == 403
+
+
+def test_second_start_opens_the_running_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path))
+    opened = []
+    monkeypatch.setattr(server.webbrowser, "open", opened.append)
+    first = server.Running(0)
+    try:
+        port = int(first.url.rsplit(":", 1)[1].strip("/"))
+        assert server.serve(port=port) == 0
+        assert opened == [first.url]
+    finally:
+        first.close()
+
+
+def test_foreign_program_on_the_port_is_an_error(monkeypatch):
+    import socket
+    monkeypatch.setattr(server.webbrowser, "open", lambda url: pytest.fail("darf nicht öffnen"))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        with pytest.raises(RuntimeError, match="belegt"):
+            server.serve(port=s.getsockname()[1])
+
+
+def test_port_is_taken_from_the_first_moment():
+    a = server.bind("127.0.0.1", 0)
+    try:
+        with pytest.raises(RuntimeError, match="belegt"):
+            server.bind("127.0.0.1", a.getsockname()[1])
+    finally:
+        a.close()

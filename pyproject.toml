@@ -25,7 +25,11 @@ translate = ["ctranslate2>=4.0", "sentencepiece>=0.2.0"]
 nllb = ["livetranslate[translate]", "transformers>=4.40"]
 speech = ["piper-tts>=1.9"]
 web = ["starlette>=0.40", "uvicorn>=0.30", "websockets>=13", "python-multipart>=0.0.18"]
-gui = ["livetranslate[web]", "pywebview>=5"]
+gui = [
+    "livetranslate[web]",
+    "pywebview>=5; sys_platform != 'linux'",
+    "pywebview[qt]>=5; sys_platform == 'linux'",
+]
 audience = ["livetranslate[web]", "segno>=1.6"]
 all = ["livetranslate[translate,speech,gui,audience]"]
 dev = ["livetranslate[translate,web,audience]", "pytest>=8", "pytest-xdist>=3", "httpx2>=2", "ruff>=0.6"]

@@ -69,7 +69,9 @@ summary { cursor: pointer; color: var(--soft); }
 #preview, #empty { color: var(--soft); }
 #to-end { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); }
 footer { padding: .4rem 1.1rem; color: var(--soft); font-size: .85rem; border-top: 1px solid var(--line); background: var(--panel); }
+footer { display: flex; align-items: center; gap: .35rem; }
 footer a { color: inherit; }
+footer button { margin-left: auto; padding: .15rem .6rem; }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(64rem, 94vw); padding: 1.2rem; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog h2 { margin: 0; font-size: 1.1rem; }
@@ -91,3 +93,4 @@ td { padding: .2rem .3rem; }
   #scroll { overflow: visible; min-height: 50vh; }
   #to-end { position: fixed; }
 }
+#ended { padding: 3rem 1.4rem; }

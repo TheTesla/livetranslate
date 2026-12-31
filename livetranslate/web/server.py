@@ -9,6 +9,7 @@ import threading
 import webbrowser
 from pathlib import Path
 from urllib.parse import urljoin
+from urllib.request import urlopen
 
 import uvicorn
 from starlette.applications import Starlette
@@ -125,7 +126,7 @@ async def _until_closed(ws: WebSocket) -> None:
         pass
 
 
-def create_app(ctl: Controller, port: int = 8765):
+def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
     async def index(request):
         return FileResponse(STATIC / "index.html")
 
@@ -150,6 +151,10 @@ def create_app(ctl: Controller, port: int = 8765):
 
     async def stop(request):
         await asyncio.to_thread(ctl.stop)
+        return JSONResponse({"ok": True})
+
+    async def end(request):
+        quit()
         return JSONResponse({"ok": True})
 
     async def upload(request):
@@ -236,6 +241,7 @@ def create_app(ctl: Controller, port: int = 8765):
     app = Starlette(routes=[
         Route("/", index), Route("/api/state", state), Route("/api/devices", list_devices),
         Route("/api/start", start, methods=["POST"]), Route("/api/stop", stop, methods=["POST"]),
+        Route("/api/quit", end, methods=["POST"]),
         Route("/api/upload", upload, methods=["POST"]), Route("/api/glossary", glossary, methods=["GET", "PUT"]),
         Route("/api/glossary.csv", glossary_csv, methods=["GET", "POST"]), Route("/api/export", export),
         Route("/api/plugins", list_plugins), Route("/api/plugins/{name}", switch_plugin, methods=["POST"]),
@@ -249,6 +255,7 @@ def bind(host: str, port: int, hint: str = "Einen anderen wählen: --port 0") ->
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind((host, port))
+        s.listen(128)               # ab jetzt gehört der Port uns
     except OSError as e:
         s.close()
         raise RuntimeError(f"Port {port} ist belegt ({e.strerror}). {hint}") from None
@@ -275,18 +282,38 @@ class Running:
             sock.close()
             self.ctl.close()
             raise
-        self.server = make_server(create_app(self.ctl, port))
+        self.server = make_server(create_app(self.ctl, port, self.quit))
         self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [sock]}, daemon=True)
         self.thread.start()
 
-    def close(self) -> None:
+    def quit(self) -> None:
         self.server.should_exit = True
+
+    def close(self) -> None:
+        self.quit()
         self.thread.join(10)
         self.ctl.close()
 
 
+def already_running(port: int) -> bool:
+    """Antwortet auf diesem Port schon ein LiveTranslate?"""
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2) as r:
+            return "source_url" in json.load(r)
+    except (OSError, ValueError):
+        return False
+
+
 def serve(port: int = 8765, browser: bool = True, glossary: str | None = None, plugins: dict | None = None) -> int:
-    running = Running(port, glossary, plugins)
+    try:
+        running = Running(port, glossary, plugins)
+    except RuntimeError:
+        if not port or not already_running(port):
+            raise
+        print(f"LiveTranslate läuft schon: http://127.0.0.1:{port}/", flush=True)
+        if browser:
+            webbrowser.open(f"http://127.0.0.1:{port}/")
+        return 0
     print(f"Bedienseite: {running.url}   (Strg+C beendet)", flush=True)
     if browser:
         webbrowser.open(running.url)
