@@ -40,6 +40,10 @@ Check ($web.WaitForExit(30000)) "Programm endet"
 # So startet es das Startmenü: ohne Konsole
 $gui = Start-Process "$dir\python\pythonw.exe" -ArgumentList "-I -m livetranslate gui --port 18767" -PassThru
 Check ((Wait-Page 18767).state -eq "stopped") "Start ohne Konsole"
+$window = $false
+foreach ($i in 1..20) { $gui.Refresh(); if ($gui.MainWindowTitle -eq "LiveTranslate") { $window = $true; break }; Start-Sleep 1 }
+Get-Content "$tmp\config\protokoll.txt"
+Check $window "eigenes Fenster"
 Stop-Process -Id $gui.Id -Force
 $gui.WaitForExit()
 Start-Sleep 3
