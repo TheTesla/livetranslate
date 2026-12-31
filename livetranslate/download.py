@@ -27,6 +27,7 @@ def _bar(name: str):
 
     class Bar(tqdm):
         said = 0.0
+        monitor_interval = 0    # kein Überwachungs-Thread: Er hielte callback und damit die Aufnahme für immer fest
 
         def update(self, n=1):
             shown = super().update(n)

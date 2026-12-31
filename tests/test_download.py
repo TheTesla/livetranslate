@@ -40,3 +40,24 @@ def test_no_network_is_explained(monkeypatch):
         assert "Internet" in str(e) and "b" in str(e)
     else:
         raise AssertionError
+
+
+def test_progress_bar_does_not_keep_the_recording_alive():
+    """tqdm startet sonst je Balken einen Thread, der die Aufnahme samt Modell im Grafikspeicher für immer festhält."""
+    import gc
+    import threading
+    import weakref
+
+    class Recording:
+        def say(self, text):
+            pass
+    before = {t for t in threading.enumerate() if t.name == "tqdm_monitor"}
+    r = Recording()
+    with download.report_to(lambda text, r=r: r.say(text)):
+        with download._bar("modell")(total=10, unit="B") as bar:
+            bar.update(10)
+    alive = weakref.ref(r)
+    del r, bar
+    gc.collect()
+    assert alive() is None
+    assert {t for t in threading.enumerate() if t.name == "tqdm_monitor"} == before
