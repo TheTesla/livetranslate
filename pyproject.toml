@@ -28,7 +28,7 @@ web = ["starlette>=0.40", "uvicorn>=0.30", "websockets>=13", "python-multipart>=
 gui = ["livetranslate[web]", "pywebview>=5"]
 audience = ["livetranslate[web]", "segno>=1.6"]
 all = ["livetranslate[translate,speech,gui,audience]"]
-dev = ["livetranslate[translate,web,audience]", "pytest>=8", "pytest-xdist>=3", "httpx>=0.27", "ruff>=0.6"]
+dev = ["livetranslate[translate,web,audience]", "pytest>=8", "pytest-xdist>=3", "httpx2>=2", "ruff>=0.6"]
 
 [project.urls]
 Homepage = "https://github.com/TheTesla/livetranslate"

@@ -371,7 +371,7 @@ class Session:
                     if self._eof.is_set() and self._chunks.empty():
                         break
                     if not self._source.alive and time.monotonic() - quiet_since > 1:
-                        raise RuntimeError("Das Mikrofon liefert keinen Ton mehr. Ist es noch angeschlossen?")
+                        raise RuntimeError("Das Mikrofon liefert keinen Ton mehr. Ist es noch angeschlossen?") from None
                     continue
                 quiet_since = time.monotonic()
                 take(chunk)

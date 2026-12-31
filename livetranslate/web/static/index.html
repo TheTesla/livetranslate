@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiveTranslate</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>LiveTranslate</h1>
+  <p id="status" role="status"><span id="dot"></span><span id="status-text">Verbinde …</span> <time id="clock"></time></p>
+  <button id="start" class="primary" disabled>Start</button>
+</header>
+
+<main>
+  <form id="settings" aria-label="Einstellungen">
+    <fieldset id="locked">
+      <label>Tonquelle <select id="source"></select></label>
+      <p id="file-row" hidden>
+        <input type="file" id="file" accept="audio/*,.wav,.flac,.ogg,.mp3" aria-label="Audiodatei">
+        <span id="file-info" class="hint"></span>
+      </p>
+      <label>Gesprochene Sprache <select id="language"></select></label>
+
+      <div role="radiogroup" aria-labelledby="mode-title" class="modes">
+        <span id="mode-title" class="title">Verfahren</span>
+        <label><input type="radio" name="mode" value="rolling" checked> <b>Schnell endgültig</b>
+          <span class="hint">Text steht nach wenigen Sekunden fest. Am besten zum Übersetzen.</span></label>
+        <label><input type="radio" name="mode" value="accurate"> <b>Am genauesten</b>
+          <span class="hint">Text steht nach etwa 20 Sekunden fest.</span></label>
+        <label><input type="radio" name="mode" value="fast"> <b>Am genauesten, schnelle Vorschau</b>
+          <span class="hint">Zweites Modell zeigt früher, was kommt. Braucht mehr Grafikspeicher.</span></label>
+      </div>
+
+      <div>
+        <span class="title">Übersetzen und vorlesen</span>
+        <div id="targets"></div>
+        <p id="speak-hint" class="hint" hidden>Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
+          Zwei Sprachen auf demselben Gerät kommen links und rechts.</p>
+      </div>
+
+      <details>
+        <summary>Mehr</summary>
+        <label>Übersetzer <select id="translator">
+          <option value="opus">Opus-MT: schnell</option>
+          <option value="hy-mt3">Hy-MT3: genauer, braucht Ollama</option>
+          <option value="nllb">NLLB: nur nichtkommerziell</option>
+        </select></label>
+        <label>Erkennung rechnet auf <select id="device">
+          <option value="cuda">Grafikkarte</option>
+          <option value="cpu">Prozessor (langsam)</option>
+        </select></label>
+      </details>
+    </fieldset>
+    <button type="button" id="open-glossary">Glossar <span id="glossary-count"></span></button>
+    <section id="plugins" aria-label="Plugins"></section>
+  </form>
+
+  <section id="transcript" aria-label="Mitschrift">
+    <div id="toolbar">
+      <span id="head"></span>
+      <span class="save">Speichern:
+        <select id="save-lang" aria-label="Sprache der gespeicherten Datei"></select>
+        <a id="save-txt" class="button" download>Text</a>
+        <a id="save-srt" class="button" download>Untertitel</a>
+      </span>
+    </div>
+    <div id="warnings" role="alert"></div>
+    <div id="scroll" tabindex="0">
+      <p id="empty">Noch kein Text. Tonquelle wählen und auf Start klicken.</p>
+      <div id="lines"></div>
+      <p id="live"><span id="open"></span> <span id="preview"></span></p>
+    </div>
+    <button id="to-end" hidden>Zum aktuellen Text ↓</button>
+  </section>
+</main>
+
+<footer><span id="version"></span> · freie Software (AGPL-3.0) · <a id="source-url" target="_blank" rel="noopener">Quelltext</a></footer>
+
+<dialog id="glossary" aria-labelledby="glossary-title">
+  <h2 id="glossary-title">Glossar</h2>
+  <p class="hint">Hörvarianten sind falsch erkannte Schreibweisen, mehrere mit | trennen. Leere Übersetzung: Der Begriff bleibt,
+    wie er ist. Änderungen gelten ab dem nächsten Satz.</p>
+  <div class="table"><table><thead><tr id="glossary-head"></tr></thead><tbody id="glossary-rows"></tbody></table></div>
+  <p id="glossary-error" class="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="glossary-add">Begriff hinzufügen</button>
+    <label class="button">CSV laden <input type="file" id="glossary-import" accept=".csv,text/csv" hidden></label>
+    <a class="button" href="/api/glossary.csv" download>CSV speichern</a>
+    <span class="grow"></span>
+    <button type="button" id="glossary-cancel">Abbrechen</button>
+    <button type="button" id="glossary-save" class="primary">Übernehmen</button>
+  </div>
+</dialog>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+"""Verbindet Bedienseite und Plugins mit der Session. Es läuft höchstens eine Aufnahme."""
+from __future__ import annotations
+
+import shutil
+import tempfile
+import threading
+import uuid
+from pathlib import Path
+
+from livetranslate.glossary import Glossary
+from livetranslate.paths import config_dir
+from livetranslate.session import MODES, Event, ModelFactory, Session, Settings
+from livetranslate.web.hub import Hub
+
+
+class View:
+    """Was eine Seite anzeigt. Entsteht aus denselben Ereignissen, die auch die Browser bekommen."""
+
+    def __init__(self):
+        self.state, self.progress, self.lines, self.open, self.preview, self.warnings = "stopped", "", [], "", "", []
+        self.time, self.targets = 0.0, []
+
+    def apply(self, kind: str, d: dict) -> None:
+        if kind == "state":
+            if d["state"] == "loading":
+                self.__init__()
+                self.targets = d.get("targets", [])
+            self.state, self.progress = d["state"], ""
+        elif kind == "progress":
+            self.progress = d["text"]
+        elif kind == "tick":
+            self.time = d["time"]
+        elif kind == "final":
+            self.open = f"{self.open} {d['text']}".strip()
+        elif kind == "preview":
+            self.preview = d["text"]
+        elif kind == "line":
+            self.lines.append({"start": d["start"], "end": d["end"], "text": d["text"], "translations": {}})
+            self.open = d["open"]
+        elif kind == "translation":
+            self.lines[d["line"]]["translations"][d["lang"]] = d["text"]
+        elif kind in ("warning", "error"):
+            self.warnings = [*self.warnings[-19:], {"kind": kind, "text": d["text"]}]
+
+
+class Controller:
+    def __init__(self, factory=None, glossary_path=None, upload_dir=None):
+        self.factory = factory or ModelFactory()
+        self.glossary_path = Path(glossary_path or config_dir() / "glossary.json")
+        self.glossary = Glossary.load(self.glossary_path)
+        self._own_dir = None if upload_dir else tempfile.mkdtemp(prefix="livetranslate-")
+        self.upload_dir = Path(upload_dir or self._own_dir)
+        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        self.hub, self.view, self.session = Hub(), View(), None
+        self._subscribers: list = []
+        self._taps: list = []
+        self._hold = False
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------ für Plugins
+    def subscribe(self, callback):
+        """callback(Event) für diese und alle späteren Aufnahmen; gibt Abmelden zurück."""
+        self._subscribers.append(callback)
+        return lambda: self._subscribers.remove(callback) if callback in self._subscribers else None
+
+    def tap(self, callback):
+        """callback(chunk) mit dem Ton dieser und aller späteren Aufnahmen."""
+        self._taps.append(callback)
+        return lambda: self._taps.remove(callback) if callback in self._taps else None
+
+    @property
+    def hold(self) -> bool:
+        return self._hold
+
+    @hold.setter
+    def hold(self, on: bool) -> None:
+        self._hold = on
+        if self.session:
+            self.session.hold = on
+
+    @property
+    def running(self) -> bool:
+        return self.session is not None and self.session.state != "stopped"
+
+    # ------------------------------------------------------------ Aufnahme
+    def settings(self, body: dict) -> Settings:
+        """Angaben aus dem Browser. Pfade auf diesem Rechner nimmt die Weboberfläche nicht an."""
+        if not isinstance(body, dict):
+            raise ValueError("Ungültige Anfrage")
+        allowed = {"mode", "language", "translate", "translator", "speak", "mic", "speed", "upload", "model",
+                   "device", "fast_device"}
+        if unknown := set(body) - allowed:
+            raise ValueError(f"Unbekannte Angabe: {', '.join(sorted(unknown))}")
+        try:
+            s = Settings(mode=str(body.get("mode", "rolling")), language=str(body.get("language", "de")),
+                         translate=[str(x) for x in body.get("translate", [])],
+                         translator=str(body.get("translator", "opus")),
+                         speak={str(k): str(v) for k, v in dict(body.get("speak", {})).items()},
+                         mic=None if body.get("mic") in (None, "") else int(body["mic"]),
+                         speed=float(body.get("speed", 1.0)), model=str(body.get("model", "cohere")),
+                         device=str(body.get("device", "cuda")), fast_device=str(body.get("fast_device", "cuda")))
+        except (TypeError, ValueError):
+            raise ValueError("Ungültige Angabe in den Einstellungen") from None
+        if s.mode not in MODES or s.device not in ("cuda", "cpu") or s.fast_device not in ("cuda", "igpu", "cpu"):
+            raise ValueError("Verfahren oder Gerät unbekannt")
+        if any(v not in ("", "none") and not v.isdigit() for v in s.speak.values()):
+            raise ValueError("Ausgabegerät bitte aus der Liste wählen")
+        if upload := body.get("upload"):
+            path = self.upload_dir / str(upload)
+            if not str(upload).isalnum() or not path.is_file():
+                raise ValueError("Diese Datei wurde nicht hochgeladen")
+            s.source = str(path)
+        s.validate()
+        return s
+
+    def start(self, settings: Settings) -> None:
+        with self._lock:
+            if self.running:
+                raise RuntimeError("Es läuft schon eine Aufnahme")
+            if self.session:
+                self.session.join(10)
+            self.session = Session(settings, self.glossary, self.factory)
+            self.session.hold = self._hold
+            self.session.subscribe(self._event)
+            self.session.tap(self._sound)
+            self.session.start()
+
+    def stop(self, drain: bool = False) -> None:
+        if self.session:
+            self.session.stop(drain)
+
+    def close(self) -> None:
+        self.stop()
+        if self.session:
+            self.session.join(20)
+        if self._own_dir:
+            shutil.rmtree(self._own_dir, ignore_errors=True)
+
+    def _event(self, e: Event) -> None:
+        if e.kind != "audio":           # Ton geht nur an Plugins, nicht durch den Ereignisstrom
+            data = e.data
+            if e.kind == "state":
+                data = {**data, "targets": self.session.settings.targets}
+            self.publish(e.kind, data)
+        for callback in list(self._subscribers):
+            try:
+                callback(e)
+            except Exception as error:
+                print(f"Fehler in Plugin: {type(error).__name__}: {error}")
+
+    def _sound(self, chunk) -> None:
+        for callback in list(self._taps):
+            callback(chunk)
+
+    def publish(self, kind: str, data: dict) -> None:
+        with self.hub.lock:
+            self.view.apply(kind, data)
+            self.hub.publish(kind, data)
+
+    def snapshot(self) -> dict:
+        with self.hub.lock:
+            return {**vars(self.view), "lines": [{**x, "translations": dict(x["translations"])} for x in self.view.lines],
+                    "last": self.hub.last}
+
+    # ------------------------------------------------------------ Dateien
+    def new_upload(self) -> tuple[str, Path]:
+        """Platz für eine neue Datei; frühere werden gelöscht, außer der gerade laufenden."""
+        busy = self.session.settings.source if self.running else None
+        for old in self.upload_dir.iterdir():
+            if str(old) != busy:
+                old.unlink()
+        name = uuid.uuid4().hex
+        return name, self.upload_dir / name
+
+    def set_glossary(self, glossary: Glossary) -> None:
+        glossary.save(self.glossary_path)
+        self.glossary = glossary
+        if self.session:
+            self.session.set_glossary(glossary)
