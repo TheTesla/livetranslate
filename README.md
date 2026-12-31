@@ -81,6 +81,7 @@ bleibt, bis man es löscht.
 
 **Automatisch erkennen** unterscheidet Deutsch, Englisch, Spanisch und Französisch je Satz. Sehr kurze Sätze („OK.“) zählen zur
 Sprache davor. Was schon in einer Zielsprache gesprochen wird, erscheint dort unverändert und wird nicht vorgelesen.
+Wird nur eine Sprache gesprochen, stellt man sie besser fest ein: Sonst wird aus einem „ähm“ gelegentlich „um yeah“.
 
 Beim Vorlesen Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
 

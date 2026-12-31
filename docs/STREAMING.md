@@ -178,6 +178,8 @@ bekannt, wären es 0,0 % (geprüft an den ersten 200 s).
 | mit Nachlesen (dieselben) | 1,2 % | 2,0 % | 0 und 1 von 27 |
 | mit Nachlesen (die 3 anderen, Gegenprobe) | 1,1 % | 0,0 % | 0 von 27 |
 
+- Preis auf 5 min deutschem Vortrag gegen `de`: 2 bis 4 Einschübe, darunter "um yeah" aus Verlegenheitslauten, aber auch zwei
+  deutsche Wortgruppen, die mit `de` fehlen (nicht am Ton nachgehört).
 - Echte Sprecher mit Akzent und mehrere Sprachen innerhalb eines Satzes sind nicht gemessen.
 - Die Sprache eines Satzes bestimmt `livetranslate/langid.py` am Text: auf FLEURS (`tune`) 99,3 % richtig bei fünf Wörtern, 90,5 % bei zwei.
   Unter 0,9 Sicherheit gilt die Sprache davor.
