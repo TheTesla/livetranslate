@@ -25,10 +25,11 @@ ausführen“ einschalten und doppelklicken. Die Bedienseite öffnet sich im Bro
 **Mit pip** (Python 3.10 oder neuer):
 
 ```bash
-sudo apt install libportaudio2          # nur Linux: Zugriff auf Mikrofon und Lautsprecher
-python3 -m venv livetranslate && cd livetranslate
-bin/pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
-bin/livetranslate web
+sudo apt install git python3-venv libportaudio2      # Debian und Ubuntu
+python3 -m venv livetranslate
+source livetranslate/bin/activate                    # in jedem neuen Terminal wiederholen
+pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
+livetranslate web
 ```
 
 Beim ersten Start lädt das Programm die Modelle: 2,4 GB für die Erkennung und je Sprache rund 150 MB für die Übersetzung und
@@ -54,6 +55,11 @@ livetranslate devices                               # Nummern der Geräte
 livetranslate file vortrag.wav --srt vortrag.srt --translate en     # Datei, so schnell wie möglich
 livetranslate --help
 ```
+
+Mit dem AppImage geht dasselbe, statt `livetranslate` steht dann der Name der Datei: `./LiveTranslate-…AppImage devices`.
+
+Bedienseite und Fenster sichern jede Mitschrift Satz für Satz unter `~/.local/share/livetranslate/mitschriften`. Dort bleibt sie,
+bis man sie löscht.
 
 Beim Vorlesen Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
 

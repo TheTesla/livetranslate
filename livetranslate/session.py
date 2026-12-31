@@ -30,7 +30,7 @@ from livetranslate.asr.fast_preview import FastPreview
 from livetranslate.asr.fuse import Fusion, FusionWorker, FWord, ModelSpec
 from livetranslate.asr.rolling import RollingStreamer
 from livetranslate.asr.seek_stream import SeekStreamer
-from livetranslate.audio import SR, FileStream, Microphone
+from livetranslate.audio import BLOCK, SR, FileStream, Microphone
 from livetranslate.export import Line
 from livetranslate.glossary import Glossary, GlossaryTranslator
 from livetranslate.speech import VOICES, PiperTts, SentenceSplitter, Voice, open_sinks
@@ -279,8 +279,12 @@ class Session:
         self._chunks: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=max(2, int(QUEUE_S / s.tick)))
         self._rest, self._dropped, self._overflows, self._eof = np.zeros(0, np.float32), 0, 0, threading.Event()
 
+        self._sound: "queue.Queue[np.ndarray | None]" = queue.Queue(maxsize=int(QUEUE_S * SR / BLOCK))
+
         def callback(block, overflow) -> None:
             self._overflows += overflow
+            if self._taps and not self._sound.full():
+                self._sound.put_nowait(block)
             self._rest = np.concatenate([self._rest, block])
             while len(self._rest) >= size:
                 chunk, self._rest = self._rest[:size].copy(), self._rest[size:]
@@ -297,11 +301,25 @@ class Session:
             except Exception as e:
                 raise RuntimeError(f"Mikrofon nicht verfügbar: {e}") from None
 
+    def _feed_taps(self) -> None:
+        """Plugins bekommen den Ton sofort und in kleinen Stücken, egal wie weit die Erkennung ist."""
+        broken = set()
+        while (block := self._sound.get()) is not None:
+            for tap in list(self._taps):
+                try:
+                    tap(block)
+                except Exception as e:
+                    if tap not in broken:
+                        broken.add(tap)
+                        self._emit("warning", text=f"Plugin: {type(e).__name__}: {e}")
+
     def _record(self) -> None:
         s = self.settings
         self._heard = 0
         self._splitter = SentenceSplitter()
         self._open_source()
+        feeder = threading.Thread(target=self._feed_taps, daemon=True)
+        feeder.start()
         if self._translator:
             self._sentences = queue.Queue()
             self._mt = threading.Thread(target=self._translate, daemon=True)
@@ -330,11 +348,6 @@ class Session:
 
         def take(chunk, final: bool = False) -> None:
             self._heard += len(chunk)
-            for tap in list(self._taps):
-                try:
-                    tap(chunk)
-                except Exception as e:
-                    self._emit("warning", text=f"Plugin: {type(e).__name__}: {e}")
             if streamer is None:
                 return
             if self.hold:
@@ -363,7 +376,7 @@ class Session:
 
         self._source.start()
         self._set("running")
-        quiet_since = time.monotonic()
+        quiet_since, failed = time.monotonic(), False
         try:
             while not self._stop.is_set():
                 try:
@@ -378,16 +391,25 @@ class Session:
                 take(chunk)
         except Exception as e:                  # Text bis hierher trotzdem fertigstellen
             self._emit("error", text=str(e) or type(e).__name__)
+            failed = True
         self._set("stopping")
         self._source.stop()
+        self._sound.put(None)
+        feeder.join(5)
         if fast:
             fast.stop()
-        while not self._chunks.empty():         # nach Stopp: schon Gehörtes nicht wegwerfen
-            take(self._chunks.get(), final=True)
-        if len(self._rest):                     # angefangener Chunk am Ende
-            take(self._rest, final=True)
+        new = []
+        try:
+            while not self._chunks.empty():     # nach Stopp: schon Gehörtes nicht wegwerfen
+                take(self._chunks.get(), final=True)
+            if len(self._rest):                 # angefangener Chunk am Ende
+                take(self._rest, final=True)
+            if streamer is not None:
+                new = streamer.flush()
+        except Exception as e:                  # Erkennung ausgefallen: Fertiges bleibt fertig
+            if not failed:
+                self._emit("error", text=str(e) or type(e).__name__)
         if streamer is not None:
-            new = streamer.flush()
             if workers:
                 self._emit("progress", text="Zusatzmodelle rechnen zu Ende …")
                 for w in workers:
@@ -400,8 +422,8 @@ class Session:
 
     # ------------------------------------------------------------ Text
     def _words_done(self, new, quiet: bool = False, final: bool = False) -> None:
-        new = self._corrector.add(new, final)
         now = self._heard / SR
+        new = self._corrector.add(new, final, now if quiet else 0.0)
         if new:
             self._words += [w.text for w in new]
             self._emit("final", text=" ".join(w.text for w in new))

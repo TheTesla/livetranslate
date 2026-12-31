@@ -4,11 +4,12 @@ from __future__ import annotations
 import shutil
 import tempfile
 import threading
+import time
 import uuid
 from pathlib import Path
 
 from livetranslate.glossary import Glossary
-from livetranslate.paths import config_dir
+from livetranslate.paths import config_dir, data_dir
 from livetranslate.plugins import Manager
 from livetranslate.session import MODES, Event, ModelFactory, Session, Settings
 from livetranslate.web.hub import Hub
@@ -56,6 +57,7 @@ class Controller:
         self._subscribers: list = []
         self._taps: list = []
         self._hold = self._closing = False
+        self._file: Path | None = None
         self._lock = threading.Lock()
         self._listener, self._listening = None, None
         self.plugins = Manager(self)
@@ -116,8 +118,7 @@ class Controller:
         """Angaben aus dem Browser. Pfade auf diesem Rechner nimmt die Weboberfläche nicht an."""
         if not isinstance(body, dict):
             raise ValueError("Ungültige Anfrage")
-        allowed = {"mode", "language", "translate", "translator", "speak", "mic", "speed", "upload", "model",
-                   "device", "fast_device"}
+        allowed = {"mode", "language", "translate", "translator", "speak", "mic", "speed", "upload", "device", "fast_device"}
         if unknown := set(body) - allowed:
             raise ValueError(f"Unbekannte Angabe: {', '.join(sorted(unknown))}")
         try:
@@ -126,8 +127,7 @@ class Controller:
                          translator=str(body.get("translator", "opus")),
                          speak={str(k): str(v) for k, v in dict(body.get("speak", {})).items()},
                          mic=None if body.get("mic") in (None, "") else int(body["mic"]),
-                         speed=float(body.get("speed", 1.0)), model=str(body.get("model", "cohere")),
-                         device=str(body.get("device", "cuda")), fast_device=str(body.get("fast_device", "cuda")))
+                         speed=float(body.get("speed", 1.0)), device=str(body.get("device", "cuda")), fast_device=str(body.get("fast_device", "cuda")))
         except (TypeError, ValueError):
             raise ValueError("Ungültige Angabe in den Einstellungen") from None
         if s.mode not in MODES or s.device not in ("cuda", "cpu") or s.fast_device not in ("cuda", "igpu", "cpu"):
@@ -171,6 +171,7 @@ class Controller:
         return done
 
     def _event(self, e: Event) -> None:
+        self._save(e)
         if e.kind != "audio":           # Ton geht nur an Plugins, nicht durch den Ereignisstrom
             data = e.data
             if e.kind == "state":
@@ -183,6 +184,24 @@ class Controller:
                 print(f"Fehler in Plugin: {type(error).__name__}: {error}")
         if e.kind == "state" and e.data["state"] == "stopped" and self._listening:
             threading.Thread(target=self._resume_listener, daemon=True).start()
+
+    def _save(self, e: Event) -> None:
+        """Jeden fertigen Satz sofort anhängen: Weder Absturz noch neuer Start kosten Text."""
+        if e.kind == "state" and e.data["state"] == "loading":
+            name, k = time.strftime("%Y-%m-%d_%H-%M-%S"), 1
+            self._file = data_dir() / name
+            while self._file.with_name(self._file.name + ".txt").exists():
+                k += 1
+                self._file = data_dir() / f"{name}_{k}"
+        elif e.kind in ("line", "translation") and self._file and e.data["text"]:
+            name = f"{self._file.name}.{e.data['lang']}.txt" if e.kind == "translation" else f"{self._file.name}.txt"
+            try:
+                self._file.parent.mkdir(parents=True, exist_ok=True)
+                with (self._file.parent / name).open("a", encoding="utf-8") as out:
+                    out.write(e.data["text"] + "\n")
+            except OSError as error:
+                self._file = None
+                self.publish("warning", {"text": f"Die Mitschrift wird nicht gespeichert: {error}"})
 
     def _sound(self, chunk) -> None:
         for callback in list(self._taps):

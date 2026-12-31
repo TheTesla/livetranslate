@@ -56,7 +56,7 @@ function renderState() {
   const busy = page.state !== "stopped";
   $("status-text").textContent = page.progress || STATES[page.state];
   $("start").textContent = busy ? "Stopp" : "Start";
-  $("start").disabled = page.state === "stopping";
+  $("start").disabled = false;          // auch in "Wird fertig …": bricht das Vorlesen ab
   $("locked").disabled = busy;
   const s = Math.floor(page.time), two = n => String(n).padStart(2, "0");
   $("clock").textContent = page.time ? `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : "";
@@ -120,6 +120,9 @@ async function load() {
   $("source-url").href = info.source_url;
   fillSettings();
   renderAll();
+  $("folder").textContent = `Jede Mitschrift wird fortlaufend gesichert in ${info.folder}`;
+  $("warnings").replaceChildren();
+  info.warnings.slice(-3).forEach(w => notify(w.text));
   connect();
 }
 function connect() {
@@ -143,8 +146,11 @@ function fillSettings() {
   $("language").replaceChildren(...["de", "en", "es", "fr"].map(l => make("option", {value: l, selected: l === language}, NAMES[l])));
   fillTargets();
 }
-function outputs(selected) {
+function outputs(lang) {
   const list = devices.filter(d => d.outputs > 0);
+  let selected = chosen.speak[lang];
+  // Ein gemerktes Gerät, das es nicht mehr gibt: Standardausgabe nehmen, und zwar wirklich.
+  if (devices.length && !["", "none"].includes(selected) && !list.some(d => String(d.id) === selected)) selected = chosen.speak[lang] = "";
   return [make("option", {value: "", selected: selected === ""}, "Standardausgabe"),
     ...list.map(d => make("option", {value: String(d.id), selected: String(d.id) === selected}, d.name)),
     make("option", {value: "none", selected: selected === "none"}, "Nur für Zuhörerseite")];
@@ -162,7 +168,7 @@ function fillTargets() {
         e.target.checked ? (chosen.speak[lang] = "", chosen.translate.add(lang)) : delete chosen.speak[lang];
         fillTargets(); }}), " vorlesen"));
     if (reads) rows.push(make("select", {ariaLabel: `Ausgabegerät für ${NAMES[lang]}`,
-      onchange: e => { chosen.speak[lang] = e.target.value; store(); }}, ...outputs(chosen.speak[lang])));
+      onchange: e => { chosen.speak[lang] = e.target.value; store(); }}, ...outputs(lang)));
   }
   $("targets").replaceChildren(...rows);
   $("speak-hint").hidden = !Object.values(chosen.speak).some(d => d !== "none");

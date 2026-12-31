@@ -20,6 +20,7 @@ LOCAL = "http://127.0.0.1:8765"
 @pytest.fixture
 def ctl(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path / "config"))
+    monkeypatch.setenv("LIVETRANSLATE_DATA", str(tmp_path / "data"))
     c = Controller(factory=FakeFactory(), glossary_path=tmp_path / "g.json", upload_dir=tmp_path / "up")
     yield c
     c.close()
@@ -249,3 +250,27 @@ def test_listening_that_keeps_failing_is_reported():
         x.feed(np.zeros(16000, np.float32))
         time.sleep(0.005)
     assert failed == ["RuntimeError: Grafikkarte weg"]
+
+
+def test_flood_of_idle_connections_leaves_room_for_others(audience, monkeypatch):
+    import socket
+    import time
+
+    from livetranslate.plugins import audience as module
+    port = int(audience[0].rsplit(":", 1)[1])
+    idle = [socket.create_connection(("127.0.0.1", port)) for _ in range(module.PER_ADDRESS + 30)]
+    time.sleep(0.5)
+    closed = 0
+    for s in idle:
+        s.setblocking(False)
+        try:
+            closed += s.recv(1) == b""
+        except BlockingIOError:
+            pass
+        except ConnectionResetError:
+            closed += 1
+    assert closed == 30
+    for s in idle:
+        s.close()
+    time.sleep(0.3)
+    assert fetch(audience[0] + "/text")[0] == 200

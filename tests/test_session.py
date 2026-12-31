@@ -206,3 +206,73 @@ def test_preview_is_reported(wav):
 def test_bad_settings_are_explained(bad, text):
     with pytest.raises(ValueError, match=text):
         Settings(**bad).validate()
+
+
+def test_held_glossary_word_stays_in_its_sentence_at_a_pause(tmp_path):
+    from livetranslate.asr.seek_stream import TimedWord
+
+    class Pausing(FakeFactory):
+        """Spricht vier Wörter, danach ist lange Ruhe."""
+        def streamer(self, settings):
+            st = super().streamer(settings)
+            st.script, st.pending_text = [], lambda: ""
+            words = [TimedWord(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate("Das geht mit Lora.".split())]
+            add = st.add_chunk
+            st.add_chunk = lambda chunk, **k: add(chunk, **k) or [words.pop(0) for _ in range(min(4, len(words)))]
+            return st
+    sf.write(tmp_path / "p.wav", np.full(8 * 16000, 0.1, np.float32), 16000, subtype="FLOAT")
+    _, ev = run(Settings(source=str(tmp_path / "p.wav"), speed=50), Pausing(),
+                Glossary([Entry("LoRaWAN", ("Lora WAN",), {})]))
+    assert [d["text"] for d in kinds(ev, "line")] == ["Das geht mit Lora."]
+
+
+def test_text_so_far_becomes_lines_even_if_recognition_keeps_failing(wav):
+    class Failing(FakeFactory):
+        def streamer(self, settings):
+            st, count = super().streamer(settings), [0]
+            add = st.add_chunk
+
+            def broken(*a, **k):
+                raise RuntimeError("Grafikkarte weg")
+
+            def add_chunk(chunk, **k):
+                count[0] += 1
+                if count[0] > 1:
+                    broken()
+                return add(chunk, **k)
+            st.add_chunk, st.flush = add_chunk, broken
+            return st
+    s, ev = run(Settings(source=wav(), speed=50, update=4, translate=["en"]), Failing())
+    assert s.text == "Das ist gut. Wir"
+    assert [x.text for x in s.lines] == ["Das ist gut.", "Wir"]
+    assert s.lines[1].translations == {"en": "en:Wir"}
+    assert len(kinds(ev, "error")) == 1
+
+
+def test_plugins_hear_sound_at_once_even_if_recognition_is_slow(wav):
+    """Songs folgen dem Gesang auch neben einer Aufnahme: Ton kommt in kleinen Stücken und wartet auf niemanden."""
+    class Slow(FakeFactory):
+        def streamer(self, settings):
+            st = super().streamer(settings)
+            add = st.add_chunk
+            st.add_chunk = lambda *a, **k: (time.sleep(0.4), add(*a, **k))[1]
+            return st
+    t0, times = [], []
+    def listen(chunk):
+        t0 or t0.append(time.monotonic())
+        times.append((time.monotonic() - t0[0], len(chunk)))
+    run(Settings(source=wav(8), speed=20, mode="rolling"), Slow(), before=lambda s: s.tap(listen))
+    assert sum(n for _, n in times) == 8 * 16000
+    assert max(n for _, n in times) <= 8000 and times[-1][0] < 1.0
+
+
+def test_broken_plugin_sound_is_reported_once_and_spares_the_others(wav):
+    heard = []
+    def broken(chunk):
+        raise ValueError("kaputt")
+    def both(s):
+        s.tap(broken)
+        s.tap(heard.append)
+    _, ev = run(Settings(source=wav(), speed=50), before=both)
+    assert sum(map(len, heard)) == 8 * 16000
+    assert [d["text"] for d in kinds(ev, "warning")] == ["Plugin: ValueError: kaputt"]

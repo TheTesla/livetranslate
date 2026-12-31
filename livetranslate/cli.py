@@ -90,6 +90,14 @@ def _glossary(path: str | None) -> Glossary:
     return Glossary.load(path)
 
 
+def _check_outputs(a) -> None:
+    """Vor der Arbeit prüfen, ob die Dateien sich schreiben lassen."""
+    for path in filter(None, (a.out, a.srt)):
+        p = Path(path)
+        if p.is_dir() or not os.access(p if p.exists() else p.parent, os.W_OK):
+            raise ValueError(f"{path} lässt sich nicht schreiben. Gibt es den Ordner?")
+
+
 def _write(a, text: str, lines: list[Line], langs: list[str]) -> None:
     if a.out:
         Path(a.out).write_text(text + "\n", encoding="utf-8")
@@ -145,6 +153,7 @@ def _live(a, ap) -> int:
                      speak=parse_targets(a.speak), fuse=a.fuse, weight=a.weight)
         s.validate()
         glossary = _glossary(a.glossary)
+        _check_outputs(a)
         if a.file and not Path(a.file).is_file():
             raise ValueError(f"Audiodatei {a.file} gibt es nicht")
     except ValueError as e:
@@ -175,6 +184,7 @@ def _file(a, ap) -> int:
         langs, glossary = list(parse_targets(a.translate, possible=None)), _glossary(a.glossary)
         mt = GlossaryTranslator(translate.create(a.translator, a.language, langs), glossary,
                                 lambda t: print(f"⚠ {t}", file=sys.stderr)) if langs else None
+        _check_outputs(a)
         if not Path(a.audio).is_file():
             raise ValueError(f"Audiodatei {a.audio} gibt es nicht")
     except ValueError as e:
@@ -183,11 +193,16 @@ def _file(a, ap) -> int:
         mt.load()
     words = glossary.correct(transcribe(a.audio, specs, a.language, a.threads))
     splitter = SentenceSplitter()
-    lines = []
-    for s in splitter.add(words) + splitter.flush():
-        lines.append(Line(s.start, s.end, s.text,
-                          dict(zip(langs, mt.translate(s.clean, langs))) if mt and s.clean else {}))
+    sentences = splitter.add(words) + splitter.flush()
+    lines = [Line(s.start, s.end, s.text) for s in sentences]
     text = " ".join(w.text for w in words)
+    _write(a, text, lines, [])                  # die Mitschrift ist sicher, bevor übersetzt wird
+    for line, s in zip(lines, sentences):
+        if mt and s.clean:
+            try:
+                line.translations.update(zip(langs, mt.translate(s.clean, langs)))
+            except Exception as e:              # ein Satz fehlt, der nächste geht weiter
+                print(f"⚠ Übersetzung: {type(e).__name__}: {e}", file=sys.stderr)
     _write(a, text, lines, langs)
     if not a.out and not a.srt:
         print(text)
@@ -226,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             return serve(port=a.port, browser=not a.no_browser, glossary=a.glossary, plugins=plugins)
         from livetranslate.gui import run
         return run(port=a.port, glossary=a.glossary, plugins=plugins)
-    except (MissingExtra, ValueError) as e:
+    except (MissingExtra, ValueError, OSError) as e:
         print(f"Fehler: {e}", file=sys.stderr)
         return 2
     except RuntimeError as e:

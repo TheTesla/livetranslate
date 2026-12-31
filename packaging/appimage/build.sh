@@ -34,8 +34,10 @@ cp -L "$work/pa/libportaudio.so" "$app/usr/lib/libportaudio.so.2"
 cp "$work"/portaudio-*/LICENSE.txt "$app/usr/share/licenses/portaudio.txt"
 
 echo "== LiveTranslate"
+mkdir "$work/src"       # pip baut im Quellordner; dort sollen keine Reste liegen bleiben oder mitkommen
+(cd "$repo" && git ls-files -z -- livetranslate pyproject.toml README.md LICENSE THIRD_PARTY.md | xargs -0 cp --parents -t "$work/src")
 "$python" -m pip install -q --no-warn-script-location --disable-pip-version-check -c "$repo/packaging/constraints.txt" \
-    "$repo[translate,speech,web,audience]"
+    "$work/src[translate,speech,web,audience]"
 version=$("$python" -I -c "import livetranslate; print(livetranslate.__version__)")
 cp "$repo/LICENSE" "$repo/THIRD_PARTY.md" "$app/usr/share/licenses/"
 find "$app/usr/python" \( -name __pycache__ -o -name tests -path '*site-packages/numpy*' \) -type d -prune -exec rm -rf {} +

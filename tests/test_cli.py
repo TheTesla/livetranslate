@@ -142,3 +142,27 @@ def test_quit_button_works_while_a_model_is_loading(tmp_path):
         time.sleep(0.5)
         assert post("/api/quit") == 200
     assert run_until("sys.exit(cli.main(['web', '--port', '0', '--no-browser']))", "Bedienseite", act) < 5
+
+
+@pytest.mark.parametrize("option", ["--out", "--srt"])
+@pytest.mark.parametrize("command", [["file"], ["live", "--file"]])
+def test_unwritable_output_is_noticed_before_the_work(option, command, wav, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "transcribe", lambda *a, **k: pytest.fail("zu spät bemerkt"))
+    monkeypatch.setattr(cli.Session, "start", lambda self: pytest.fail("zu spät bemerkt"))
+    with pytest.raises(SystemExit) as e:
+        cli.main([*command, wav, option, "/gibt/es/nicht/x.txt"])
+    assert e.value.code == 2 and "/gibt/es/nicht" in capsys.readouterr().err
+
+
+def test_file_keeps_the_text_if_one_translation_fails(wav, tmp_path, monkeypatch, capsys):
+    from fakes import FakeTranslator
+
+    from livetranslate.asr.seek_stream import TimedWord
+    monkeypatch.setattr(cli, "transcribe", lambda *a, **k: [
+        TimedWord(w, i, i + .5) for i, w in enumerate("Das ist KAPUTT heute. Ja und nein.".split())])
+    monkeypatch.setattr(cli.translate, "create", lambda name, source, targets: FakeTranslator(source, targets))
+    out = tmp_path / "t.txt"
+    assert cli.main(["file", wav, "--translate", "en", "--out", str(out)]) == 0
+    assert out.read_text() == "Das ist KAPUTT heute. Ja und nein.\n"
+    assert (tmp_path / "t.en.txt").read_text() == "en:Ja und nein.\n"
+    assert "Modell streikt" in capsys.readouterr().err

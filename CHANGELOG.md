@@ -9,6 +9,7 @@ Aus den Versuchsskripten ist ein installierbares Programm geworden.
 - Übersetzung mit Opus-MT (kommerziell nutzbar, schneller und ohne erfundene Sätze) statt NLLB; wählbar: Hy-MT3, NLLB
 - Glossar mit Hörvarianten und festen Übersetzungen
 - Zuhörerseite und Songs als Plugins, eigene Plugins über Entry Points
+- Bedienseite sichert jede Mitschrift fortlaufend in einer Datei
 - Untertitel (SRT) und Text je Sprache speichern
 - AppImage und pip-Paket
 - Beenden klappt auch, während ein Modell herunterlädt

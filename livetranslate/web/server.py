@@ -25,7 +25,7 @@ from livetranslate.audio import devices
 from livetranslate.export import to_srt, to_text
 from livetranslate.download import LOADING
 from livetranslate.glossary import Glossary
-from livetranslate.paths import source_url
+from livetranslate.paths import data_dir, source_url
 from livetranslate.speech import VOICES
 from livetranslate.web.controller import Controller
 
@@ -135,7 +135,7 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
     async def state(request):
         languages = {n: {s: translate.targets_for(n, s) for s in ("de", "en", "es", "fr")} for n in translate.names()}
         return JSONResponse({**ctl.snapshot(), "languages": languages, "voices": list(VOICES),
-                             "version": __version__, "source_url": source_url()})
+                             "version": __version__, "source_url": source_url(), "folder": str(data_dir())})
 
     async def list_devices(request):
         try:
@@ -264,8 +264,8 @@ def bind(host: str, port: int, hint: str = "Einen anderen wählen: --port 0") ->
     return s
 
 
-def make_server(app) -> uvicorn.Server:
-    return uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=3))
+def make_server(app, **options) -> uvicorn.Server:
+    return uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=3, **options))
 
 
 class Running:
@@ -316,6 +316,8 @@ def serve(port: int = 8765, browser: bool = True, glossary: str | None = None, p
         if not port or not already_running(port):
             raise
         print(f"LiveTranslate läuft schon: http://127.0.0.1:{port}/", flush=True)
+        if plugins or glossary:
+            print("Plugins und Glossar bitte dort einstellen.", flush=True)
         if browser:
             webbrowser.open(f"http://127.0.0.1:{port}/")
         return 0

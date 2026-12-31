@@ -153,3 +153,37 @@ def test_missing_extra_says_what_to_install(monkeypatch):
     monkeypatch.setitem(__import__("sys").modules, "piper_tts", None)
     with pytest.raises(RuntimeError, match=r'pip install "livetranslate\[speech\]"'):
         speech.PiperTts("en")
+
+
+def test_dead_output_device_does_not_block_forever(monkeypatch):
+    import time
+
+    from livetranslate import speech
+    monkeypatch.setattr(speech, "DEAD_S", 0.3)
+    sp = speech.Speaker("", ["en"], 100)            # Kopfhörer abgezogen: callback wird nie mehr gerufen
+    done = []
+    class Long(Tts):
+        def __call__(self, text, speed): yield np.ones(500, np.float32)
+    v = speech.Voice("en", Long(), sp, threading.Event(),
+                     lambda *a: done.append(a[0]))
+    v.start()
+    t0 = time.monotonic()
+    for i in range(3):
+        v.say(i, "Satz")
+    v.finish()
+    v.join(5)
+    assert not v.is_alive() and time.monotonic() - t0 < 3
+    assert done == [0, 1, 2] and "Ausgabegerät" in v.take_error()
+
+
+def test_speaker_uses_the_same_portaudio_as_the_microphone(monkeypatch):
+    from livetranslate import audio, speech
+    used = []
+
+    class Sd:
+        class OutputStream:
+            def __init__(self, **kw): used.append(kw["samplerate"])
+            def start(self): pass
+    monkeypatch.setattr(audio, "_sounddevice", lambda: Sd)
+    speech.Speaker("", ["en"], 100).start()
+    assert used == [100]

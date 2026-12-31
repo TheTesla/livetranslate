@@ -15,6 +15,7 @@ from starlette.applications import Starlette
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
+from uvicorn.protocols.http.h11_impl import H11Protocol
 
 from livetranslate.extras import MissingExtra
 from livetranslate.paths import source_url
@@ -22,6 +23,7 @@ from livetranslate.web.hub import Hub
 from livetranslate.web.server import bind, make_server, stream
 
 STATIC = Path(__file__).parent / "static"
+TOTAL, PER_ADDRESS = 400, 20       # Verbindungen: Ein Gerät im WLAN darf das Programm nicht lahmlegen
 KEEP = 50               # so viele Sätze Ton je Sprache bleiben abrufbar
 
 
@@ -33,6 +35,17 @@ def lan_address() -> str:
             return s.getsockname()[0]
         except OSError:
             return "127.0.0.1"
+
+
+class Limited(H11Protocol):
+    """HTTP mit begrenzter Zahl offener Verbindungen, insgesamt und je Adresse. WebSockets zählen mit."""
+
+    def connection_made(self, transport) -> None:
+        super().connection_made(transport)
+        mine = self.client and self.client[0]
+        same = sum(bool(c.client) and c.client[0] == mine for c in self.connections)
+        if len(self.connections) > TOTAL or same > PER_ADDRESS:
+            transport.abort()
 
 
 class Plugin:
@@ -54,7 +67,7 @@ class Plugin:
         self._reset()
         for i, line in enumerate(self.ctl.snapshot()["lines"]):     # mitten in einer Aufnahme eingeschaltet
             self.lines[i] = {self._language(): line["text"], **line["translations"]}
-        self._server = make_server(self._app())
+        self._server = make_server(self._app(), http=Limited)
         self._thread = threading.Thread(target=self._server.run, kwargs={"sockets": [sock]}, daemon=True)
         self._thread.start()
         url = f"http://{lan_address() if host == '0.0.0.0' else host}:{sock.getsockname()[1]}/"

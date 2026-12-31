@@ -17,6 +17,7 @@ LOCAL = "http://127.0.0.1:8765"
 @pytest.fixture
 def ctl(tmp_path, monkeypatch):
     monkeypatch.setenv("LIVETRANSLATE_CONFIG", str(tmp_path / "config"))
+    monkeypatch.setenv("LIVETRANSLATE_DATA", str(tmp_path / "data"))
     c = Controller(factory=FakeFactory(), glossary_path=tmp_path / "g.json", upload_dir=tmp_path / "up")
     yield c
     c.close()
@@ -261,3 +262,28 @@ def test_port_is_taken_from_the_first_moment():
             server.bind("127.0.0.1", a.getsockname()[1])
     finally:
         a.close()
+
+
+def test_transcript_is_saved_while_it_grows(web, ctl, wav, tmp_path):
+    start(web, wav, translate=["en"])
+    finished(ctl)
+    start(web, wav)                     # neuer Start leert die Seite, nicht die Dateien
+    finished(ctl)
+    folder = tmp_path / "data"
+    assert web.get("/api/state").json()["folder"] == str(folder)
+    texts = sorted(folder.glob("*.txt"))
+    assert len(texts) == 3
+    assert sorted(p.read_text() for p in texts) == ["Das ist gut.\nWir fahren heute los.\n"] * 2 + [
+        "en:Das ist gut.\nen:Wir fahren heute los.\n"]
+
+
+def test_transcript_that_cannot_be_saved_warns_once(web, ctl, wav, tmp_path):
+    (tmp_path / "data").write_text("im Weg")
+    start(web, wav, translate=["en"])
+    finished(ctl)
+    s = web.get("/api/state").json()
+    assert len(s["lines"]) == 2 and sum("nicht gespeichert" in w["text"] for w in s["warnings"]) == 1
+
+
+def test_page_cannot_choose_a_model_path(web):
+    assert web.post("/api/start", json={"mode": "accurate", "model": "/tmp/x"}).status_code == 400

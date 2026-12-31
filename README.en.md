@@ -27,10 +27,11 @@ and double-click it. The control page opens in your browser.
 **With pip** (Python 3.10 or newer):
 
 ```bash
-sudo apt install libportaudio2          # Linux only: access to microphone and speakers
-python3 -m venv livetranslate && cd livetranslate
-bin/pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
-bin/livetranslate web
+sudo apt install git python3-venv libportaudio2      # Debian and Ubuntu
+python3 -m venv livetranslate
+source livetranslate/bin/activate                    # repeat in every new terminal
+pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
+livetranslate web
 ```
 
 The first start downloads the models: 2.4 GB for recognition and, per language, about 150 MB for translation and 60 MB for the
@@ -47,6 +48,9 @@ livetranslate --rolling --speak en=5,es=7           # one output device per lang
 livetranslate --language en --translate es          # English speech, Spanish text
 livetranslate file talk.wav --srt talk.srt --translate en
 ```
+
+The control page and window save every transcript sentence by sentence in `~/.local/share/livetranslate/mitschriften`. Files stay
+there until you delete them.
 
 Use headphones when translations are read aloud, otherwise the microphone picks them up.
 

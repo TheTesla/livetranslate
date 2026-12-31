@@ -7,18 +7,21 @@ from __future__ import annotations
 import queue
 import re
 import threading
+import time
 import wave
 from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
 
+from livetranslate import audio as devices
 from livetranslate.extras import MissingExtra
 from livetranslate.paths import model_dir
 
 VOICES = {"en": "en_US-ljspeech-medium", "es": "es_ES-davefx-medium", "fr": "fr_FR-siwis-medium",
           "it": "it_IT-paola-medium", "de": "de_DE-thorsten-medium"}
 
+DEAD_S = 2.0                # so lange holt das Ausgabegerät keinen Ton ab: abgezogen
 PAUSE_S = 2.0               # so lange nichts gesagt: Satz gilt als beendet
 MIN_WORDS = 3
 MAX_WORDS = 30              # spätestens dann schneiden, möglichst an einem Komma
@@ -111,8 +114,7 @@ class Speaker:
         self.device = int(device) if device.isdigit() else device or None
 
     def start(self) -> None:
-        import sounddevice as sd
-        self._stream = sd.OutputStream(samplerate=self.rate, channels=2, dtype="float32",
+        self._stream = devices._sounddevice().OutputStream(samplerate=self.rate, channels=2, dtype="float32",
                                        device=self.device, callback=self.callback)
         self._stream.start()
 
@@ -133,9 +135,9 @@ class Speaker:
                     pos += n
             self._idle.notify_all()
 
-    def play(self, lang: str, audio: np.ndarray) -> None:
+    def play(self, lang: str, sound: np.ndarray) -> None:
         with self._lock:
-            self._parts[lang].append(audio)
+            self._parts[lang].append(sound)
 
     def _left(self, lang: str) -> float:
         return sum(map(len, self._parts[lang])) / self.rate
@@ -143,8 +145,13 @@ class Speaker:
     def wait(self, lang: str, below_s: float, stop: threading.Event) -> None:
         """Warten, bis höchstens below_s Ton übrig ist: erst dann steht das Tempo fest."""
         with self._idle:
-            while self._left(lang) > below_s and not stop.is_set():
+            left, since = self._left(lang), time.monotonic()
+            while left > below_s and not stop.is_set():
                 self._idle.wait(0.2)
+                if (now := self._left(lang)) != left:
+                    left, since = now, time.monotonic()
+                elif time.monotonic() - since > DEAD_S:
+                    raise RuntimeError("nimmt keinen Ton mehr an. Ist es noch angeschlossen?")
 
     def stop(self) -> None:
         if self._stream is not None:

@@ -16,6 +16,8 @@ from pathlib import Path
 OLD_CODES = {"deu_Latn": "de", "eng_Latn": "en", "spa_Latn": "es", "fra_Latn": "fr", "ita_Latn": "it"}
 EDGES = re.compile(r"^(\W*)(.*?)(\W*)$", re.DOTALL)
 
+PAUSE_S = 2.0               # wie speech.PAUSE_S: Danach ist der Satz zu Ende
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -153,8 +155,10 @@ class Corrector:
     def __init__(self, glossary: Glossary):
         self.glossary, self._held = glossary, []
 
-    def add(self, words: list, final: bool = False) -> list:
+    def add(self, words: list, final: bool = False, now: float = 0.0) -> list:
+        """now: Audiozeit, wenn gerade niemand spricht. Nach einer Pause kommt keine längere Variante mehr."""
         words = self._held + list(words)
+        final = final or bool(words) and now - words[-1].end >= PAUSE_S
         keep = 0 if final else self.glossary._open(words)
         self._held = words[len(words) - keep:]
         return self.glossary.correct(words[:len(words) - keep])
