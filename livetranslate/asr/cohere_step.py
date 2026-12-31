@@ -51,7 +51,13 @@ def load_cohere(device: str = "cuda", path: str | None = None, name: str = "cohe
     if not gpus:
         raise RuntimeError("Keine passende Grafikkarte gefunden (Vulkan). Langsamer geht es auf dem Prozessor: auf der "
                            "Bedienseite unter „Mehr“, sonst mit --device cpu oder MODELL@cpu.")
-    return tc.Model(str(file), device=gpus[0])
+    try:
+        return tc.Model(str(file), device=gpus[0])
+    except tc.TranscribeError as e:
+        if "out of memory" not in str(e):
+            raise
+        raise RuntimeError("Der Speicher der Grafikkarte reicht nicht. Andere Programme schließen, die sie benutzen "
+                           "(auch Ollama: „ollama ps“, „ollama stop MODELL“), oder auf dem Prozessor rechnen.") from None
 
 
 class CohereStep:

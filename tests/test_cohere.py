@@ -105,3 +105,18 @@ def test_graphics_card_is_chosen_dedicated_first_then_integrated(monkeypatch, tm
     monkeypatch.setattr(transcribe_cpp, "backends", lambda: [])
     with pytest.raises(RuntimeError, match="Prozessor"):
         load_cohere("cuda", str(tmp_path / "m"))
+
+
+def test_full_graphics_memory_is_explained(monkeypatch, tmp_path):
+    import pytest
+    import transcribe_cpp
+
+    from livetranslate.asr.cohere_step import load_cohere
+    (tmp_path / "m").touch()
+
+    def full(path, **kw):
+        raise transcribe_cpp.TranscribeError("loading model: out of memory (status 7)")
+    monkeypatch.setattr(transcribe_cpp, "Model", full)
+    monkeypatch.setattr(transcribe_cpp, "backends", lambda: [SimpleNamespace(device_type="gpu")])
+    with pytest.raises(RuntimeError, match="Speicher der Grafikkarte"):
+        load_cohere("cuda", str(tmp_path / "m"))

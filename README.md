@@ -73,7 +73,8 @@ Pfeiltasten lässt sich jederzeit von Hand weiterschalten. Im Test mit einzelnen
 ## Grenzen
 
 - Die Übersetzung arbeitet Satz für Satz. Lange, verschachtelte freie Rede wird holprig und manchmal falsch übersetzt.
-- `--translator hy-mt3` übersetzt freie Rede besser, braucht aber [Ollama](https://ollama.com) und eine schnellere Grafikkarte.
+- `--translator hy-mt3` übersetzt freie Rede besser, braucht aber [Ollama](https://ollama.com) und eine schnellere
+  Grafikkarte mit mehr als 4 GB.
 - Vor festgelegten Glossar-Übersetzungen kann der Artikel falsch sein („an heat pump“), denn der Übersetzer sieht nur einen Platzhalter.
 - Eigennamen sind die häufigste Fehlerquelle der Erkennung. Dafür ist das Glossar da.
 
