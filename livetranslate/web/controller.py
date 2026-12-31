@@ -21,7 +21,7 @@ class View:
 
     def __init__(self):
         self.state, self.progress, self.lines, self.open, self.preview, self.warnings = "stopped", "", [], "", "", []
-        self.time, self.targets = 0.0, []
+        self.time, self.targets, self.backlog = 0.0, [], {}
 
     def apply(self, kind: str, d: dict) -> None:
         if kind == "state":
@@ -33,6 +33,8 @@ class View:
             self.progress = d["text"]
         elif kind == "tick":
             self.time = d["time"]
+        elif kind == "backlog":
+            self.backlog = d
         elif kind == "final":
             self.open = f"{self.open} {d['text']}".strip()
         elif kind == "preview":

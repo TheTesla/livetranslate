@@ -134,7 +134,7 @@ class Console:
     """Ereignisse der Session als Zeilen."""
 
     def __init__(self):
-        self.new, self.run, self.failed = "", 0, False
+        self.new, self.run, self.failed, self.lost = "", 0, False, 0
 
     def __call__(self, e) -> None:
         d = e.data
@@ -155,6 +155,10 @@ class Console:
             print(f"    Vorschau: {d['text']}", flush=True)
         elif e.kind == "translation":
             print(f"    {d['lang'].upper()}: {d['text']}", flush=True)
+        elif e.kind == "backlog":           # wartenden Ton zeigt schon jede Zeile
+            if d["lost_s"] > self.lost:
+                print(f"    ⚠ Der Rechner kommt nicht nach: bisher {d['lost_s']:.0f} s Ton verloren", flush=True)
+            self.lost = d["lost_s"]
         elif e.kind == "warning":
             print(f"    ⚠ {d['text']}", flush=True)
         elif e.kind == "error":

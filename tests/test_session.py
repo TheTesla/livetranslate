@@ -87,8 +87,8 @@ def test_one_failed_sentence_does_not_stop_the_rest(wav):
     assert any("Modell streikt" in d["text"] for d in kinds(ev, "warning"))
 
 
-def test_dropped_chunks_raise_warning_with_seconds(wav, monkeypatch):
-    f = FakeFactory("a " * 40)
+def slow_recognition(monkeypatch, text="a " * 40):
+    f = FakeFactory(text)
     make = f.streamer
 
     def slow(settings):
@@ -98,9 +98,39 @@ def test_dropped_chunks_raise_warning_with_seconds(wav, monkeypatch):
         return st
     f.streamer = slow
     monkeypatch.setattr(sess, "QUEUE_S", 6)
-    _, ev = run(Settings(source=wav(40), speed=200), f)
-    lost = [d for d in kinds(ev, "warning") if "verworfen" in d["text"]]
-    assert lost and all(d["lost_s"] >= 3 and f"{d['lost_s']:.0f} s" in d["text"] for d in lost)
+    return f
+
+
+def test_backlog_reports_the_current_delay_and_all_lost_sound(wav, monkeypatch):
+    s, ev = run(Settings(source=wav(40), speed=200), slow_recognition(monkeypatch))
+    states = kinds(ev, "backlog")
+    assert max(d["sound_s"] for d in states) == 6
+    lost = [d["lost_s"] for d in states]
+    assert lost == sorted(lost) and lost[-1] == s._dropped * 3 > 0
+    assert states[-1]["sound_s"] == 0                                       # aufgeholt
+    assert all(a != b for a, b in zip(states, states[1:]))                  # nur Änderungen
+    assert not kinds(ev, "warning")
+
+
+def test_backlog_counts_waiting_translations_down_to_zero(wav):
+    f = FakeFactory("Das ist gut. " * 8)
+    make = f.translator
+
+    def slow(settings, targets):
+        t = make(settings, targets)
+        translate = t.translate
+        t.translate = lambda *a: (time.sleep(0.05), translate(*a))[1]
+        return t
+    f.translator = slow
+    _, ev = run(Settings(source=wav(), speed=50, translate=["en"]), f)
+    waiting = [d["sentences"] for d in kinds(ev, "backlog")]
+    assert max(waiting) > 3 and waiting[-1] == 0
+    assert not kinds(ev, "warning")
+
+
+def test_no_backlog_event_while_everything_keeps_up(wav):
+    _, ev = run(Settings(source=wav(), speed=5, translate=["en"]))
+    assert not kinds(ev, "backlog")
 
 
 class DeadMic:

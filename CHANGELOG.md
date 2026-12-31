@@ -1,5 +1,9 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Kommt der Rechner nicht nach, steht der aktuelle Verzug in der Leiste über dem Text, statt dass sich Meldungen ansammeln
+
 ## 0.3.0 (31.12.2026)
 
 - Gesprochene Sprache je Satz automatisch erkennen (de, en, es, fr), auch wenn sie mitten im Vortrag wechselt

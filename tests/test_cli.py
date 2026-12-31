@@ -243,3 +243,12 @@ def test_glossary_from_excel_under_windows(tmp_path):
     path = tmp_path / "g.csv"
     path.write_bytes("Begriff;Hörvarianten;en\nWärmepumpe;Wärme Pumpe;heat pump\n".encode("cp1252"))
     assert cli._glossary(str(path)).entries[0].term == "Wärmepumpe"
+
+
+def test_console_reports_lost_sound_only_when_it_grows(capsys):
+    from livetranslate.session import Event
+    c = cli.Console()
+    for sound, lost in ((6.0, 0), (6.0, 3.0), (4.0, 3.0), (6.0, 9.0)):
+        c(Event("backlog", {"sound_s": sound, "sentences": 0, "lost_s": lost}))
+    assert [x.strip() for x in capsys.readouterr().out.splitlines()] == [
+        "⚠ Der Rechner kommt nicht nach: bisher 3 s Ton verloren", "⚠ Der Rechner kommt nicht nach: bisher 9 s Ton verloren"]

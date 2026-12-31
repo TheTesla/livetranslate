@@ -10,7 +10,9 @@ Kommandozeile, Weboberfläche und Plugins steuern nur die Session und lesen ihre
   line         {line, start, end, text, open}: ein Satz ist vollständig; open: Wörter danach
   translation  {line, lang, text}
   audio        {line, lang, rate, audio}: ein vorgelesener Satz (float32)
-  warning      {text, …}        error  {text}: die Session endet
+  backlog      {sound_s, sentences, lost_s}: aktueller Verzug, ersetzt den vorigen; wartender Ton, wartende
+               Übersetzungen (0: hält mit), bisher insgesamt verlorener Ton
+  warning      {text}           error  {text}: die Session endet
 
 Threads: Tonquelle -> Queue -> Erkennung -> Übersetzung -> je Sprache eine Stimme. Abonnenten werden aus einem
 eigenen Thread bedient und können die Erkennung nicht aufhalten. Zeit kommt immer aus der Sample-Zahl.
@@ -195,6 +197,8 @@ class Session:
             self._dispatcher.join()
         self.lines, self._words, self.open_text, self.preview_text = [], [], "", ""
         self._stop, self._silence = threading.Event(), threading.Event()
+        self._queued = self._translated = 0         # Sätze zum Übersetzen
+        self._behind, self._behind_lock = (0, 0, 0), threading.Lock()
         self._events: "queue.Queue[Event | None]" = queue.Queue()
         self._dispatcher = threading.Thread(target=self._dispatch, args=(self._events,), daemon=True)
         self._runner = threading.Thread(target=self._run, daemon=True)
@@ -341,7 +345,7 @@ class Session:
         fast = FastPreview(self._nano, lambda ws: self._show(" ".join(w.text for w in ws))) if self._nano else None
         for t in (*workers, *([fast] if fast else [])):
             t.start()
-        streamer, shown = self._streamer, {"drops": 0, "overflows": 0}
+        streamer, shown = self._streamer, {}
 
         def fuse(new) -> list:
             """Neue Wörter des Hauptmodells und aller Zusatzmodelle fusionieren."""
@@ -445,6 +449,7 @@ class Session:
             self._emit("line", line=index, language=language, start=sentence.start, end=sentence.end, text=sentence.text,
                        open=self.open_text if sentence is done[-1] else "")
             if self._sentences is not None and sentence.clean:
+                self._queued += 1
                 self._sentences.put((index, sentence.clean, language))
 
     def _show(self, text: str) -> None:
@@ -453,13 +458,9 @@ class Session:
             self._emit("preview", text=text)
 
     def _warn(self, shown: dict, workers) -> None:
-        if (lost := self._dropped - shown["drops"]) > 0:
-            seconds = lost * self.settings.tick
-            self._emit("warning", text=f"{lost} Chunks verworfen: {seconds:.0f} s Ton fehlen, der Rechner kommt "
-                                       "nicht nach", lost_s=seconds)
-            shown["drops"] += lost
-        if self._overflows > shown["overflows"]:
-            shown["overflows"] = self._overflows
+        self._report_backlog()
+        if self._overflows and "overflows" not in shown:
+            shown["overflows"] = True
             self._emit("warning", text="Der Audiopuffer des Mikrofons lief über, es fehlt etwas Ton")
         for (spec, _), w in zip(self._extra, workers):
             if w.error and w.index not in shown:
@@ -468,10 +469,17 @@ class Session:
         for lang, v in self._voices.items():
             if error := v.take_error():
                 self._emit("warning", text=f"Stimme {lang}: {error}")
-        waiting = self._sentences.qsize() if self._sentences else 0
-        if waiting > 3 and waiting > shown.get("waiting", 3):
-            self._emit("warning", text=f"Übersetzung {waiting} Sätze zurück")
-        shown["waiting"] = max(waiting, 3)
+
+    def _report_backlog(self) -> None:
+        """Erkennung und Übersetzung melden aus verschiedenen Threads; der letzte Stand muss stimmen."""
+        with self._behind_lock:
+            chunks, sentences = self._chunks.qsize(), self._queued - self._translated
+            sound = chunks * self.settings.tick
+            now = (sound if chunks >= 2 and sound >= 3 else 0, sentences if sentences > 3 else 0,
+                   self._dropped * self.settings.tick)
+            if now != self._behind:
+                self._behind = now
+                self._emit("backlog", sound_s=now[0], sentences=now[1], lost_s=now[2])
 
     # ------------------------------------------------------------ Übersetzung und Stimme
     def _translate(self) -> None:
@@ -483,6 +491,9 @@ class Session:
             except Exception as e:      # ein Satz fehlt, der nächste geht weiter
                 self._emit("warning", text=f"Übersetzung: {type(e).__name__}: {e}")
                 continue
+            finally:
+                self._translated += 1
+                self._report_backlog()
             for lang, text in texts.items():
                 self.lines[index].translations[lang] = text
                 self._emit("translation", line=index, lang=lang, text=text)

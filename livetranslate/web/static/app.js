@@ -21,12 +21,13 @@ async function api(path, options = {}) {
 }
 
 // ---------------------------------------------------------------- Zustand
-let page = {state: "stopped", lines: [], open: "", preview: "", targets: [], time: 0};
+let page = {state: "stopped", lines: [], open: "", preview: "", targets: [], time: 0, backlog: {}};
 let info = {languages: {opus: {de: []}}, voices: []}, devices = [], upload = null, last = 0, ended = false;
 const saved = JSON.parse(localStorage.getItem("settings") || "{}");
 const chosen = {translate: new Set(saved.translate || ["en"]), speak: saved.speak || {}};
 
 function notify(text) {
+  for (const old of [...$("warnings").children]) if (old.firstChild.data === text) old.remove();      // nicht mehrfach
   const row = make("p", {}, text);
   row.append(make("button", {type: "button", ariaLabel: "Meldung schließen", onclick: () => row.remove()}, "✕"));
   $("warnings").append(row);
@@ -66,6 +67,15 @@ function renderState() {
   const some = page.lines.length > 0;
   for (const id of ["save-txt", "save-srt"]) $(id).classList.toggle("off", !some);
 }
+function renderBacklog() {
+  const {sound_s, sentences, lost_s} = page.backlog, late = [], parts = [];
+  if (sound_s) late.push(`Ton ${Math.round(sound_s)} s`);
+  if (sentences) late.push(`Übersetzung ${sentences} Sätze`);
+  if (late.length) parts.push(`Verzug: ${late.join(", ")}`);
+  if (lost_s) parts.push(`${Math.round(lost_s)} s Ton verloren`);
+  $("backlog").textContent = parts.join(" · ");
+  $("backlog").hidden = !parts.length;
+}
 function renderAll() {
   $("lines").replaceChildren();
   $("lines").style.setProperty("--columns", 1 + page.targets.length);
@@ -75,6 +85,7 @@ function renderAll() {
   $("save-lang").replaceChildren(make("option", {value: ""}, "Original"),
     ...page.targets.map(l => make("option", {value: l}, NAMES[l])));
   links();
+  renderBacklog();
   renderLive();
   renderState();
   toEnd();
@@ -89,7 +100,7 @@ const on = {
   state(d) {
     if (d.state === "loading") {
       folder(d.folder);
-      page = {state: "loading", lines: [], open: "", preview: "", targets: d.targets, time: 0};
+      page = {state: "loading", lines: [], open: "", preview: "", targets: d.targets, time: 0, backlog: {}};
       $("warnings").replaceChildren();
       renderAll();
     }
@@ -98,6 +109,7 @@ const on = {
   },
   progress(d) { page.progress = d.text; renderState(); },
   tick(d) { page.time = d.time; renderState(); },
+  backlog(d) { page.backlog = d; renderBacklog(); },
   final(d) { page.open = `${page.open} ${d.text}`.trim(); renderLive(); },
   preview(d) { page.preview = d.text; renderLive(); },
   line(d) {
@@ -117,8 +129,8 @@ const on = {
 // ---------------------------------------------------------------- Verbindung
 async function load() {
   info = await api("/api/state");
-  const {lines, open, preview, state, targets, time, progress} = info;
-  page = {lines, open, preview, state, targets, time, progress};
+  const {lines, open, preview, state, targets, time, progress, backlog} = info;
+  page = {lines, open, preview, state, targets, time, progress, backlog};
   last = info.last;
   $("version").textContent = `LiveTranslate ${info.version}`;
   $("source-url").href = info.source_url;

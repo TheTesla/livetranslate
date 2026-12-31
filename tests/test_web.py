@@ -349,3 +349,13 @@ def test_windows_does_not_share_the_port(monkeypatch):
     monkeypatch.setattr(server.sys, "platform", "win32")
     server.bind("127.0.0.1", 0).close()
     assert socket.SO_REUSEADDR not in asked
+
+
+def test_page_keeps_only_the_current_backlog():
+    from livetranslate.web.controller import View
+    v = View()
+    v.apply("backlog", {"sound_s": 6.0, "sentences": 5, "lost_s": 3.0})
+    v.apply("backlog", {"sound_s": 0, "sentences": 0, "lost_s": 3.0})
+    assert v.backlog == {"sound_s": 0, "sentences": 0, "lost_s": 3.0} and v.warnings == []
+    v.apply("state", {"state": "loading", "targets": []})
+    assert v.backlog == {}
