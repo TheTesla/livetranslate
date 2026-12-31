@@ -279,7 +279,8 @@ class Running:
         try:
             for name, options in (plugins or {}).items():
                 for link in self.ctl.plugins.start(name, options).get("links", []):
-                    print(f"{link['title']}: {urljoin(self.url, link['url'])}", flush=True)
+                    title = "Zuhörerseite" if link["title"] == link["url"] else link["title"]
+                    print(f"{title}: {urljoin(self.url, link['url'])}", flush=True)
         except BaseException:
             sock.close()
             self.ctl.close()

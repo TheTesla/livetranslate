@@ -49,7 +49,7 @@ function addLine(line) {
 function renderLive() {
   $("open").textContent = page.open;
   $("preview").textContent = page.preview;
-  $("empty").hidden = page.lines.length > 0 || page.open || page.preview || page.state !== "stopped";
+  $("folder").hidden = $("empty").hidden = !!(page.lines.length || page.open || page.preview || page.state !== "stopped");
 }
 function renderState() {
   document.body.className = page.state;
