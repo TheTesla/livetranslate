@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from error_classes import load  # noqa: E402
 from metrics import score  # noqa: E402
-from rolling import RollingCommit  # noqa: E402
-from seek_stream import TimedWord  # noqa: E402
+from livetranslate.asr.rolling import RollingCommit  # noqa: E402
+from livetranslate.asr.seek_stream import TimedWord  # noqa: E402
 
 for stem in sys.argv[1:]:
     rows = [json.loads(x) for x in (ROOT / f"bench_stream/{stem}.rolling14.jsonl").open()]

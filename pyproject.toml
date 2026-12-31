@@ -1,19 +1,54 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "livetranslate"
-version = "0.1.0"
-description = "Two-pass live subtitles: streaming fast ASR (word-for-word) + accurate final ASR (per sentence) + NLLB translation"
+dynamic = ["version"]
+description = "Sprache live mitschreiben, übersetzen und vorlesen, komplett lokal"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 requires-python = ">=3.10"
+dependencies = [
+    "transcribe-cpp>=0.6",
+    "faster-whisper>=1.2.1,<1.3",       # seek_stream.decode_step greift in Interna ein
+    "huggingface_hub>=0.23",
+    "numpy>=1.26",
+    "soundfile>=0.12",
+    "soxr>=0.3",
+    "sounddevice>=0.4.6",
+]
+
+[project.optional-dependencies]
+translate = ["ctranslate2>=4.0", "sentencepiece>=0.2.0"]
+nllb = ["livetranslate[translate]", "transformers>=4.40"]
+speech = ["piper-tts>=1.9"]
+web = ["starlette>=0.40", "uvicorn>=0.30", "websockets>=13", "python-multipart>=0.0.18"]
+gui = ["livetranslate[web]", "pywebview>=5"]
+audience = ["livetranslate[web]", "segno>=1.6"]
+all = ["livetranslate[translate,speech,gui,audience]"]
+dev = ["livetranslate[translate,web,audience]", "pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/TheTesla/livetranslate"
 
 [project.scripts]
 livetranslate = "livetranslate.cli:main"
-livetranslate-file = "livetranslate.cli:main_file"
+
+[tool.setuptools.dynamic]
+version = {attr = "livetranslate.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["livetranslate*"]
 
+[tool.setuptools.package-data]
+"livetranslate" = ["**/static/*"]
+
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 markers = ["real_models: lädt echte Modelle (langsam, GPU)"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["tools", "docs"]

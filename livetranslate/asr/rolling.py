@@ -13,7 +13,7 @@ import re
 
 import numpy as np
 
-from seek_stream import SR, TimedWord
+from livetranslate.asr.seek_stream import SR, TimedWord
 
 TAIL = 8                # so viele fertige Wörter suchen den Anschluss
 NEAR_S = 1.5            # verschiedene Wörter: weiter auseinander nie dieselbe Stelle

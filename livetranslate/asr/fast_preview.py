@@ -11,7 +11,7 @@ import threading
 
 import numpy as np
 
-from seek_stream import SR, TimedWord
+from livetranslate.asr.seek_stream import SR, TimedWord
 
 
 class FastPreview(threading.Thread):

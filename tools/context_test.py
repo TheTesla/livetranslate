@@ -15,7 +15,7 @@ import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from cohere_step import CohereStep, load_cohere  # noqa: E402
+from livetranslate.asr.cohere_step import CohereStep, load_cohere  # noqa: E402
 from error_classes import load  # noqa: E402
 from metrics import norm  # noqa: E402
 

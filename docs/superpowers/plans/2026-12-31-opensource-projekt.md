@@ -32,7 +32,7 @@
 
 ---
 
-### Aufgabe 1: Paket ordnen
+### Task 1: Paket ordnen
 
 **Files:**
 - Move: `seek_stream.py`, `cohere_step.py`, `rolling.py`, `fast_preview.py`, `fuse.py` → `livetranslate/asr/`; `livetranslate/cuda.py` → `livetranslate/asr/cuda.py`; `pyramid_stitch.py`, `text_stitch.py` samt Tests → `tools/compare/`
@@ -54,7 +54,7 @@
 - [ ] Offline-Lauf des Vortrags mit `cmp` gegen die Referenz: keine Ausgabe
 - [ ] Commit
 
-### Aufgabe 2: Übersetzer
+### Task 2: Übersetzer
 
 **Files:** Create `livetranslate/translate/{__init__,opus,nllb}.py`; Delete `livetranslate/translate.py`; Test `tests/test_translate.py`; Modify `tools/eval_translate.py`
 
@@ -68,7 +68,7 @@
 - [ ] GPU-frei, echtes Modell (`real_models`): `"wo diese Frage durchaus weiterhin umstritten ist."` → en enthält "question", nicht "Commission"
 - [ ] `tools/eval_translate.py --model opus`: en ≥ 67, es ≥ 50 chrF; Commit
 
-### Aufgabe 3: Glossar
+### Task 3: Glossar
 
 **Files:** Create `livetranslate/glossary.py`; Test `tests/test_glossary.py`
 
@@ -81,7 +81,7 @@
 - [ ] Tests: `test_heard_variant_of_two_words_becomes_one_word_with_joined_time`, `test_only_whole_words`, `test_empty_glossary_returns_same_words`, `test_longest_term_wins`, `test_regex_characters_in_term` ("C++"), `test_missing_translation_keeps_term`, `test_lost_placeholder_retries_without_glossary_and_warns`, `test_old_flores_format_is_read`, `test_csv_round_trip`, `test_text_that_already_contains_XG0`
 - [ ] Umsetzen, Tests grün, Commit
 
-### Aufgabe 4: Sprachausgabe
+### Task 4: Sprachausgabe
 
 **Files:** Create `livetranslate/speech.py` (aus `interpret.py`: `SentenceSplitter`, `Speaker`, `WavFile`, `PiperTts`, `Voice`, `speed_for`); Delete `interpret.py`; Test `tests/test_speech.py` (aus `test_interpret.py`)
 
@@ -93,7 +93,7 @@
 - [ ] Vorhandene Tests umziehen und grün halten; neu: `test_failing_sink_does_not_silence_the_other`
 - [ ] Commit
 
-### Aufgabe 5: Export
+### Task 5: Export
 
 **Files:** Create `livetranslate/export.py`; Test `tests/test_export.py`
 
@@ -101,7 +101,7 @@
 
 - [ ] Tests: `test_srt_time_format` (`3661.5` → `01:01:01,500`), `test_srt_never_overlaps`, `test_missing_translation_is_skipped`; umsetzen; Commit
 
-### Aufgabe 6: Session
+### Task 6: Session
 
 **Files:** Create `livetranslate/session.py`; Test `tests/test_session.py`
 
@@ -116,7 +116,7 @@
 - [ ] Ablauf aus `livetranslate.py` (Schleife ab `chunk_q`) übernehmen, Rückstandsregeln unverändert (`preview` nur bei leerer Queue, `resync` bei höchstens 2)
 - [ ] Tests grün, Commit
 
-### Aufgabe 7: Kommandozeile
+### Task 7: Kommandozeile
 
 **Files:** Create `livetranslate/cli.py`, `livetranslate/__main__.py`; Delete `livetranslate.py`, `fuse_file.py`; Test `tests/test_cli.py`; Modify `tools/latency.py`
 
@@ -125,7 +125,7 @@
 - [ ] Tests: `test_live_is_default`, `test_missing_extra_prints_install_command` (Exitcode 2, Text enthält `pip install "livetranslate[speech]"`), `test_out_writes_text_and_translations`, `test_bad_option_combination_exits_2`
 - [ ] Umsetzen; `livetranslate --file testaudio/test2.wav --rolling --speak en=/tmp/x.wav` liefert Ton; Commit
 
-### Aufgabe 8: Webserver
+### Task 8: Webserver
 
 **Files:** Create `livetranslate/web/{__init__,server,hub}.py`; Test `tests/test_web.py`
 
@@ -137,7 +137,7 @@
 - [ ] Tests (Starlette `TestClient`): `test_reload_gets_all_text_without_duplicates`, `test_foreign_origin_is_rejected` (403, auch WebSocket), `test_foreign_host_is_rejected`, `test_second_start_is_409`, `test_path_in_start_request_is_rejected`, `test_upload_over_limit_is_413` (2 GB), `test_slow_client_is_dropped`
 - [ ] Umsetzen, Tests grün, Commit
 
-### Aufgabe 9: Bedienseite und Fenster
+### Task 9: Bedienseite und Fenster
 
 **Files:** Create `livetranslate/web/static/{index.html,app.js,style.css}`, `livetranslate/gui.py`; Test `tests/test_gui.py`
 
@@ -148,7 +148,7 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Test `test_source_link_is_shown` (Adresse kommt aus `/api/state`), `test_static_pages_load_nothing_external` (kein `http://`, `https://`, `innerHTML` in `static/`), `test_window_close_stops_session`
 - [ ] Umsetzen; im Browser prüfen: Datei starten, neu laden, Glossar ändern, SRT laden, Bildschirmfoto hell und dunkel; Commit
 
-### Aufgabe 10: Plugin für Zuhörer
+### Task 10: Plugin für Zuhörer
 
 **Files:** Create `livetranslate/plugins/__init__.py`, `livetranslate/plugins/audience/{__init__,server}.py`, `.../static/{index.html,app.js,style.css}`; Modify `cli.py`, `web/server.py`, `app.js`; Test `tests/test_audience.py`
 
@@ -160,7 +160,7 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Tests: `test_not_loaded_unless_enabled`, `test_has_no_control_routes` (`/api/start` → 404), `test_sleeping_listener_does_not_block_others`, `test_operator_stays_on_localhost_with_audience_on`, `test_broken_plugin_does_not_stop_the_web_ui`
 - [ ] Umsetzen; mit Handybreite im Browser prüfen; Commit
 
-### Aufgabe 11: Plugin für Songs
+### Task 11: Plugin für Songs
 
 **Files:** Create `livetranslate/plugins/songs/{__init__,lyrics,follower,server}.py`, `.../static/{index.html,app.js,style.css}`, `tools/eval_songs.py`; Test `tests/test_songs.py`
 
@@ -173,7 +173,7 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Umsetzen; `tools/eval_songs.py AUDIO TEXT` misst Anteil der Zeit auf der richtigen Zeile, mit vorgelesenem und, soweit frei verfügbar, gesungenem Material
 - [ ] Seite im Browser prüfen, Pfeiltasten, beide Anzeigearten; Commit
 
-### Aufgabe 12: Projektdateien
+### Task 12: Projektdateien
 
 **Files:** Create `README.md` (deutsch, neu), `README.en.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `docs/PLUGINS.md`, `.github/workflows/ci.yml`, `.github/ISSUE_TEMPLATE/bug.yml`; Modify `AGENTS.md`, `docs/STREAMING.md`, `docs/MODELLE.md`; Move `PROJECT_HISTORY.md` → `docs/`
 
@@ -182,7 +182,23 @@ Aufbau nach der Skizze im Entwurf: Quelle, Verfahren (Genau / Schnelle Vorschau 
 - [ ] Messwerte nachtragen: Cohere bitgleich über 33 min, Übersetzungsvergleich, Platzhaltertest
 - [ ] Alle Befehle aus der README einmal in frischem venv ausführen; Commit
 
-### Aufgabe 13: Abnahme
+### Task 13: AppImage und Release
+
+**Files:** Create `packaging/appimage/{build.sh,AppRun,livetranslate.desktop,livetranslate.svg}`, `.github/workflows/release.yml`; Test `tests/test_appimage.sh`
+
+**Interfaces:** Consumes `livetranslate web`, `livetranslate gui`. Produces `packaging/appimage/build.sh [VERSION]` → `dist/LiveTranslate-VERSION-x86_64.AppImage` plus `.sha256`.
+
+- Inhalt: eigenständiges Python 3.12, Paket mit `[translate,speech,web,audience]`; kein PyTorch, keine Modelle, keine CUDA-Bibliotheken. Cohere rechnet über Vulkan oder CPU.
+- Doppelklick (ohne Argumente): Bedienseite starten und im Browser öffnen. Mit Argumenten: Kommandozeile.
+- Modelle werden beim ersten Start geladen, mit Größenangabe und Fortschritt auf der Bedienseite.
+- Workflow bei Tag `v*`: Tests, AppImage bauen, starten und `/api/state` abfragen, dann Release mit AppImage und Prüfsumme. Actions auf Commit-Hashes festgelegt, `contents: write` nur im Release-Schritt.
+
+- pip: derselbe Workflow baut Wheel und sdist, prüft sie mit `twine check` und in einem leeren venv, hängt sie ans Release und lädt sie über Trusted Publishing (Umgebung `pypi`, ohne Passwort im Repository) zu PyPI hoch. Das Hochladen läuft erst, wenn der Auftraggeber PyPI eingerichtet und die Variable `PYPI_ENABLED` gesetzt hat.
+
+- [ ] `tests/test_appimage.sh DATEI`: `--version` stimmt, `web --port 0 --no-browser` antwortet auf `/api/state`, Beenden mit SIGTERM hinterlässt keinen Prozess
+- [ ] Lokal bauen und testen; Workflow-Datei mit `actionlint` prüfen; Commit
+
+### Task 14: Abnahme
 
 - [ ] Live-Lauf des ganzen Vortrags mit `--speed 2` ohne verworfene Chunks, `cmp` gegen die Referenz: keine Ausgabe
 - [ ] `tests/test_e2e_real.py` auf die Session umgestellt und grün

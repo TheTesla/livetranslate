@@ -15,10 +15,12 @@ Zuhörer gibt es nur als Option/Plugin. Eine Glossarfunktion ist gewünscht. Üb
 - `pip install .` genügt für die Erkennung; Zusätze: `[translate]`, `[speech]`, `[web]`, `[gui]`, `[all]`.
 - Der fertige Text bleibt live und offline bitgleich (Cohere, ganzer Vortrag, `docs/STREAMING.md`).
 - Lizenz AGPL-3.0-or-later, README deutsch und englisch, automatische Tests ohne GPU auf GitHub.
+- Installation mit pip: direkt vom GitHub-Link und über PyPI (Name `livetranslate` war am 31.12.2026 frei).
+- Der GitHub-Link genügt zum Weitergeben: Ein Release enthält ein AppImage, das GitHub Actions bei jedem Versions-Tag baut.
 
 ## Nicht-Ziele
 
-Cloud-Dienst, Benutzerkonten, Betrieb im offenen Internet, fertige Installer, PyPI-Veröffentlichung,
+Cloud-Dienst, Benutzerkonten, Betrieb im offenen Internet, Installer für Windows und macOS,
 neue Erkennungsverfahren.
 
 ## Was ein Fehlschlag wäre

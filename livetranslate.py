@@ -48,12 +48,12 @@ for _lib in ("cublas", "cudnn"):
 
 import numpy as np  # noqa: E402
 
-from text_stitch import TextStitcher  # noqa: E402
-from fuse import DEFAULT_MODELS, Fusion, FusionWorker, FWord, ModelSpec  # noqa: E402
-from pyramid_stitch import PyramidStitcher  # noqa: E402
-from seek_stream import SeekStreamer  # noqa: E402
-from fast_preview import FastPreview  # noqa: E402
-from rolling import RollingStreamer  # noqa: E402
+from tools.compare.text_stitch import TextStitcher  # noqa: E402
+from livetranslate.asr.fuse import DEFAULT_MODELS, Fusion, FusionWorker, FWord, ModelSpec  # noqa: E402
+from tools.compare.pyramid_stitch import PyramidStitcher  # noqa: E402
+from livetranslate.asr.seek_stream import SeekStreamer  # noqa: E402
+from livetranslate.asr.fast_preview import FastPreview  # noqa: E402
+from livetranslate.asr.rolling import RollingStreamer  # noqa: E402
 from interpret import SOURCES, build, parse_targets  # noqa: E402
 
 SAMPLE_RATE = 16000
@@ -63,7 +63,7 @@ class FileStream:
     """Datei als Mikrofon-Ersatz: ruft denselben Callback im Echtzeittakt auf."""
 
     def __init__(self, path: str, speed: float, callback, eof: threading.Event):
-        from tools.audio_io import load_audio
+        from livetranslate.audio import load_audio
         self.audio, self.speed = load_audio(path), max(speed, 0.01)
         self.callback, self.eof = callback, eof
         self._stop = threading.Event()

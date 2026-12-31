@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from fuse import FWord, fuse_all  # noqa: E402
+from livetranslate.asr.fuse import FWord, fuse_all  # noqa: E402
 from metrics import score  # noqa: E402
 
 MODELS = ["large-v3-turbo", "large-v3", "medium"]

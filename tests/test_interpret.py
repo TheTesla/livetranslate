@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from interpret import Interpreter, SentenceSplitter, Speaker, Voice, parse_targets, speed_for  # noqa: E402
 from livetranslate.translate import NllbTranslator  # noqa: E402
-from seek_stream import TimedWord  # noqa: E402
+from livetranslate.asr.seek_stream import TimedWord  # noqa: E402
 
 
 def say(text, t=0.0):

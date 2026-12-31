@@ -321,9 +321,9 @@ class ModelSpec:
     def step(self, language: str, context_s: float, cpu_threads: int = 8):
         """Modell laden und als Dekodierschritt für SeekStreamer liefern."""
         if self.name in ("cohere", "cohere-nano"):
-            from cohere_step import CohereStep, load_cohere
+            from livetranslate.asr.cohere_step import CohereStep, load_cohere
             return CohereStep(load_cohere(self.device, name=self.name), language, context_s, cpu_threads)
-        from seek_stream import WhisperStep, decode_options
+        from livetranslate.asr.seek_stream import WhisperStep, decode_options
         return WhisperStep(self.load(cpu_threads),
                            **decode_options(language, self.beam, context_s))
 

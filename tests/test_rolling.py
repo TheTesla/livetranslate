@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from rolling import RollingCommit, RollingStreamer, join_index, missing_part  # noqa: E402
-from seek_stream import SR, TimedWord  # noqa: E402
+from livetranslate.asr.rolling import RollingCommit, RollingStreamer, join_index, missing_part  # noqa: E402
+from livetranslate.asr.seek_stream import SR, TimedWord  # noqa: E402
 
 
 def talk(n, seed):

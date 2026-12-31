@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from fuse import FWord, fuse_all  # noqa: E402
+from livetranslate.asr.fuse import FWord, fuse_all  # noqa: E402
 from metrics import norm  # noqa: E402
 
 EINER = "null ein zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn " \

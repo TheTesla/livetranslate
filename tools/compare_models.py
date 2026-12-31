@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from fuse import FWord, clean  # noqa: E402
+from livetranslate.asr.fuse import FWord, clean  # noqa: E402
 from metrics import score  # noqa: E402
 
 

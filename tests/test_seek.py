@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from seek_stream import HOP, MARGIN, SR, SeekStreamer, TimedWord  # noqa: E402
+from livetranslate.asr.seek_stream import HOP, MARGIN, SR, SeekStreamer, TimedWord  # noqa: E402
 
 CTX = 24.0
 
@@ -135,7 +135,7 @@ def test_preview_does_not_touch_the_level():
     from types import SimpleNamespace
 
     from faster_whisper.feature_extractor import FeatureExtractor
-    from seek_stream import WhisperStep
+    from livetranslate.asr.seek_stream import WhisperStep
     step = WhisperStep(SimpleNamespace(feature_extractor=FeatureExtractor(feature_size=128)))
     tone, none = np.sin(np.arange(SR) / 5).astype(np.float32), np.zeros(0, np.float32)
     step.observe(none, tone, tone[:MARGIN])

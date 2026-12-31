@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from sacrebleu.metrics import CHRF  # noqa: E402
 
-from livetranslate.cuda import preload  # noqa: E402
+from livetranslate.asr.cuda import preload  # noqa: E402
 
 preload()
 from livetranslate.translate import NllbTranslator  # noqa: E402

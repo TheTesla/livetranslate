@@ -13,12 +13,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from livetranslate.cuda import preload  # noqa: E402
+from livetranslate.asr.cuda import preload  # noqa: E402
 
 preload()
-from audio_io import SR, load_audio  # noqa: E402
+from livetranslate.audio import SR, load_audio  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
-from seek_stream import decode_options  # noqa: E402
+from livetranslate.asr.seek_stream import decode_options  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("audio", nargs="+")

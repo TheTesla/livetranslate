@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fast_preview import FastPreview  # noqa: E402
-from seek_stream import SR, TimedWord  # noqa: E402
+from livetranslate.asr.fast_preview import FastPreview  # noqa: E402
+from livetranslate.asr.seek_stream import SR, TimedWord  # noqa: E402
 
 
 def seconds(a, b):

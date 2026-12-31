@@ -5,7 +5,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from step_cache import CachedStep  # noqa: E402
-from seek_stream import TimedWord  # noqa: E402
+from livetranslate.asr.seek_stream import TimedWord  # noqa: E402
 
 
 class Step:

@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fuse import Fusion, FWord, clean, fuse_all  # noqa: E402
+from livetranslate.asr.fuse import Fusion, FWord, clean, fuse_all  # noqa: E402
 
 
 def ws(text, t0=0.0, prob=0.9, gap=0.4):
@@ -82,7 +82,7 @@ def test_stalled_model_does_not_block():
 
 def test_model_spec():
     import pytest
-    from fuse import ModelSpec
+    from livetranslate.asr.fuse import ModelSpec
     assert ModelSpec.parse("medium@cpu:b1:w0.8") == ModelSpec("medium", "cpu", "int8", 1, 0.8)
     assert ModelSpec.parse("large-v3:float16").compute == "float16"
     for bad in ("x@gpu", "x:quatsch", "@cpu"):
@@ -94,8 +94,8 @@ def test_worker_reports_words_and_survives_errors():
     import queue
 
     import numpy as np
-    from fuse import FusionWorker
-    from seek_stream import SeekStreamer, TimedWord
+    from livetranslate.asr.fuse import FusionWorker
+    from livetranslate.asr.seek_stream import SeekStreamer, TimedWord
 
     def step(pre, audio, post):
         return [TimedWord("ja", 0.1, 0.5, 0.7)], len(audio) / 16000

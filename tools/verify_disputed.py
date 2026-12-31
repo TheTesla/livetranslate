@@ -2,7 +2,7 @@
 import sys,csv,io,re,tarfile,collections
 sys.path[:0]=['.','tools']
 from error_classes import *; import numpy as np, soundfile as sf
-from cohere_step import load_cohere
+from livetranslate.asr.cohere_step import load_cohere
 C=ROOT/'testaudio/fleurs_download'; rows=collections.defaultdict(list)
 for r in csv.reader((C/'test.tsv').open(),delimiter='\t',quoting=csv.QUOTE_NONE): rows[r[2]].append(r[1])
 ref=(ROOT/'testaudio/fleurs_holdout.txt').read_text().strip(); M=['cohere2','qwen3asr','parakeet','canary']

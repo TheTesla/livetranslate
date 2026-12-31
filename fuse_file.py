@@ -14,12 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT)]
-from livetranslate.cuda import preload  # noqa: E402
+from livetranslate.asr.cuda import preload  # noqa: E402
 
 preload()
-from fuse import DEFAULT_MODELS, FWord, ModelSpec, fuse_all  # noqa: E402
-from seek_stream import SR, SeekStreamer, decode_options  # noqa: E402
-from tools.audio_io import load_audio  # noqa: E402
+from livetranslate.asr.fuse import DEFAULT_MODELS, FWord, ModelSpec, fuse_all  # noqa: E402
+from livetranslate.asr.seek_stream import SR, SeekStreamer, decode_options  # noqa: E402
+from livetranslate.audio import load_audio  # noqa: E402
 
 
 def main() -> int:

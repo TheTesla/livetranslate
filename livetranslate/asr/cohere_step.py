@@ -11,14 +11,15 @@ from pathlib import Path
 
 import numpy as np
 
-from seek_stream import FPS, HOP, SR, TimedWord
+from livetranslate.asr.seek_stream import FPS, HOP, SR, TimedWord
+from livetranslate.paths import model_dir
 
 FILES = {       # Name: (Hugging-Face-Repo, Datei)
     "cohere": ("handy-computer/cohere-transcribe-2.0-gguf", "cohere-transcribe-2.0-Q8_0.gguf"),
     "cohere-nano": ("handy-computer/cohere-transcribe-2.0-nano-gguf",
                     "cohere-transcribe-2.0-nano-Q8_0.gguf"),
 }
-MODEL_DIR = Path(__file__).resolve().parent / "models"
+MODEL_DIR = model_dir()
 MIN_CUT_S = 8.0
 SILENCE = 1e-4              # Spitzenpegel, unter dem ein Fenster als leer gilt
 FRAME = SR // 50            # 20 ms
