@@ -114,6 +114,10 @@ freie Rede aus einem Vortrag, von Hand gelesen.
 | LMT-60 1.7B (Q4) | 66,5 | 48,9 | nicht verwertbar | Apache-2.0 | schwächer als Opus-MT |
 | NLLB-200 600M | 65,8 | 50,3 | 3,0 s, CPU | **CC-BY-NC** | erfindet ganze Sätze ("The Commission has already taken …") |
 
+Weitere Richtungen (je 50 Sätze aus `tune`, nur chrF): en→es 57,3, en→fr 70,2, en→it 58,1, es→fr 59,0,
+es→it 53,6, fr→es 53,2. Werte verschiedener Zielsprachen sind nicht vergleichbar. fr→it läuft ungemessen über Englisch, weil es kein
+fertiges Modell gibt.
+
 Hy-MT3 läuft über Ollama auf der Grafikkarte neben der Erkennung. Es belegt 1,7 GB Grafikspeicher und passt damit nicht
 neben Cohere auf eine Karte mit 4 GB; auf der T550 wäre es für zwei Sprachen auch zu langsam. Mit 8 GB die bessere Wahl:
 `--translator hy-mt3` (die 8 GB sind gerechnet, nicht ausprobiert). Nicht gemessen: Hy-MT3 7B, MADLAD-400. HY-MT1.5 ist in der EU

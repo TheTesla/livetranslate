@@ -248,7 +248,22 @@ def _devices() -> int:
     return 0
 
 
+def _prepare_output() -> None:
+    """Ohne Konsole (Fenster unter Windows) in eine Datei schreiben; Zeichen, die eine Konsole nicht kennt, ersetzen."""
+    if sys.stdout is None or sys.stderr is None:
+        try:
+            config_dir().mkdir(parents=True, exist_ok=True)
+            log = (config_dir() / "protokoll.txt").open("w", encoding="utf-8", errors="replace", buffering=1)
+        except OSError:
+            log = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout, sys.stderr = sys.stdout or log, sys.stderr or log
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _prepare_output()
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] not in (*COMMANDS, "-h", "--help", "--version"):
         argv.insert(0, "live")

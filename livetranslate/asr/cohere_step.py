@@ -27,6 +27,8 @@ MIN_CUT_S = 8.0
 SILENCE = 1e-4              # Spitzenpegel, unter dem ein Fenster als leer gilt
 FRAME = SR // 50            # 20 ms
 
+GAP_S = 0.8                 # so viel Gesprochenes ohne Text: übersprungen (nur bei wechselnden Sprachen)
+
 
 def quiet_cut(audio: np.ndarray, min_s: float = MIN_CUT_S) -> int:
     """Sample-Index der leisesten Stelle (über 0,3 s gemittelt) ab min_s, im 10-ms-Raster."""
@@ -93,5 +95,24 @@ class CohereStep:
             cut = quiet_cut(part, len(part) / SR / 2)
             return self.decode(part[:cut]) + [TimedWord(w.text, w.start + cut / SR, w.end + cut / SR, w.prob)
                                               for w in self.decode(part[cut:])]
-        return [TimedWord(w.text.strip(), w.t0_ms / 1000, w.t1_ms / 1000, 0.9)
-                for w in result.words if w.text.strip()]
+        words = [TimedWord(w.text.strip(), w.t0_ms / 1000, w.t1_ms / 1000, 0.9)
+                 for w in result.words if w.text.strip()]
+        return words if self.language or not words else self._reread(part, words)
+
+    def _reread(self, audio, words) -> list[TimedWord]:
+        """Wechselt in einem Fenster die Sprache, überspringt das Modell manchmal einen ganzen Satz. Dort klafft eine
+        Lücke zwischen den Wörtern, obwohl gesprochen wird: Diese Stelle einzeln lesen."""
+        n = SR // 50
+        level = np.sqrt(np.mean(audio[:len(audio) // n * n].reshape(-1, n) ** 2, axis=1))
+        said = np.zeros(len(level), bool)
+        for w in words:
+            said[int(w.start * 50):int(w.end * 50) + 1] = True
+        loud = level > max(SILENCE, 0.15 * float(np.median(level[said]))) if said.any() else said
+        out, edges = [], [0.0, *(x for w in words for x in (w.start, w.end)), len(audio) / SR]
+        for i in range(0, len(edges), 2):
+            a, b = edges[i], edges[i + 1]
+            if b - a >= GAP_S and loud[int(a * 50):int(b * 50)].sum() >= GAP_S * 50 and b - a < 0.9 * len(audio) / SR:
+                out += [TimedWord(w.text, w.start + a, w.end + a, w.prob)
+                        for w in self.decode(audio[int(a * SR):int(b * SR)])]
+            out += words[i // 2:i // 2 + 1]
+        return out

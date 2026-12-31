@@ -17,6 +17,24 @@
 <main>
   <form id="settings" aria-label="Einstellungen">
     <fieldset id="locked">
+      <div>
+        <label for="profile">Profil</label>
+        <select id="profile"></select>
+        <div class="row">
+          <button type="button" id="profile-save">Speichern …</button>
+          <button type="button" id="profile-delete" hidden>Löschen</button></div>
+      </div>
+      <div>
+        <label>Projekt <input id="project" list="projects" maxlength="80" placeholder="ohne Projekt" autocomplete="off"></label>
+        <datalist id="projects"></datalist>
+        <div id="save-parts" hidden>
+          <span class="hint">In den Projektordner kommen:</span>
+          <label><input type="checkbox" name="save" value="audio" checked> Originalton</label>
+          <label><input type="checkbox" name="save" value="text" checked> Text und Untertitel</label>
+          <label><input type="checkbox" name="save" value="translations" checked> Übersetzungen</label>
+          <label><input type="checkbox" name="save" value="speech" checked> Vorgelesener Ton</label>
+        </div>
+      </div>
       <label>Tonquelle <select id="source"></select></label>
       <p id="file-row" hidden>
         <input type="file" id="file" accept="audio/*,.wav,.flac,.ogg,.mp3" aria-label="Audiodatei">
@@ -70,9 +88,9 @@
     <div id="warnings" role="alert"></div>
     <div id="scroll" tabindex="0">
       <p id="empty">Noch kein Text. Tonquelle wählen und auf Start klicken.</p>
-      <p id="folder" class="hint"></p>
       <div id="lines"></div>
       <p id="live"><span id="open"></span> <span id="preview"></span></p>
+      <p id="folder" class="hint"></p>
     </div>
     <button id="to-end" hidden>Zum aktuellen Text ↓</button>
   </section>
@@ -94,6 +112,17 @@
     <span class="grow"></span>
     <button type="button" id="glossary-cancel">Abbrechen</button>
     <button type="button" id="glossary-save" class="primary">Übernehmen</button>
+  </div>
+</dialog>
+<dialog id="profile-dialog" aria-labelledby="profile-title">
+  <h2 id="profile-title">Profil speichern</h2>
+  <p class="hint">Merkt sich alle Einstellungen links, auch das Projekt und welche Plugins an sind. Ein vorhandener Name wird
+    überschrieben.</p>
+  <label>Name <input id="profile-name" maxlength="60" autocomplete="off"></label>
+  <p id="profile-error" class="error" role="alert"></p>
+  <div class="actions"><span class="grow"></span>
+    <button type="button" id="profile-cancel">Abbrechen</button>
+    <button type="button" id="profile-ok" class="primary">Speichern</button>
   </div>
 </dialog>
 <script src="/static/app.js" type="module"></script>

@@ -1,0 +1,33 @@
+<!-- Installiert nur für den angemeldeten Benutzer, ohne Administratorrechte. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="LiveTranslate" Manufacturer="LiveTranslate" Version="$(Version)" Language="1031" Codepage="1252"
+           UpgradeCode="6E0B6E57-3B0A-4F0B-9C55-2D6E2B0F4A71" Scope="perUser" Compressed="yes">
+    <SummaryInformation Description="Live-Transkription mit Übersetzung" />
+    <MajorUpgrade DowngradeErrorMessage="Es ist schon eine neuere Fassung von LiveTranslate installiert." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Symbol" SourceFile="$(App)\livetranslate.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Symbol" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/TheTesla/livetranslate" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programme" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="LiveTranslate" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Alles">
+      <Files Directory="INSTALLFOLDER" Include="$(App)\**" />
+      <Component Id="Verknuepfung" Directory="ProgramMenuFolder" Guid="0A8C6E1D-5A0F-4B57-8B0E-6A3B7C2C9E10">
+        <Shortcut Id="Startmenue" Name="LiveTranslate" Description="Live mitschreiben, übersetzen und vorlesen"
+                  Target="[INSTALLFOLDER]python\pythonw.exe" Arguments="-I -m livetranslate gui" WorkingDirectory="INSTALLFOLDER"
+                  Icon="Symbol" />
+        <RegistryValue Root="HKCU" Key="Software\LiveTranslate" Name="installiert" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Pfad" Directory="INSTALLFOLDER" Guid="B7D1F9C2-7E43-4C52-A0C6-1F5E8D9A3B42">
+        <Environment Id="PATH" Name="PATH" Action="set" Part="last" Value="[INSTALLFOLDER]" System="no" />
+        <RegistryValue Root="HKCU" Key="Software\LiveTranslate" Name="pfad" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

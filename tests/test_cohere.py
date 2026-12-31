@@ -146,3 +146,45 @@ def test_auto_leaves_the_language_to_the_model():
     for language in ("auto", "de"):
         CohereStep(Model(), language).decode(np.full(16000, 0.1, np.float32))
     assert asked == [None, "de"]
+
+
+class Skipping:
+    """Wie das Modell bei gemischten Sprachen: liest nur das erste Lautstück eines Fensters und lässt den Rest aus."""
+    def __init__(self):
+        self.runs = []
+
+    def session(self, n_threads):
+        return self
+
+    def run(self, audio, language, timestamps):
+        self.runs.append(len(audio))
+        loud = np.flatnonzero(np.abs(audio) > 0.05)
+        if not len(loud):
+            return SimpleNamespace(words=[])
+        start = loud[0]
+        gap = np.flatnonzero(np.diff(loud) > SR // 5)
+        end = loud[gap[0]] if len(gap) else loud[-1]
+        return SimpleNamespace(words=[SimpleNamespace(text=f"w{round(float(audio[start]) * 10)}", t0_ms=start / 16, t1_ms=(end + 1) / 16)])
+
+
+def spoken(*pieces):
+    """(Pegel, Sekunden), dazwischen 0,5 s Ruhe."""
+    return np.concatenate([np.concatenate([np.full(int(s * SR), v), np.zeros(SR // 2)]) for v, s in pieces]).astype(np.float32)
+
+
+def test_auto_reads_again_what_the_model_skipped():
+    m, audio = Skipping(), spoken((.1, 2), (.2, 3), (.3, 2))
+    words = CohereStep(m, "auto").decode(audio)
+    assert [w.text for w in words] == ["w1", "w2", "w3"]
+    assert [round(w.start, 1) for w in words] == [0, 2.5, 6.0]
+
+
+def test_fixed_language_is_decoded_exactly_once():
+    m = Skipping()
+    assert len(CohereStep(m, "de").decode(spoken((.1, 2), (.2, 3)))) == 1 and len(m.runs) == 1
+
+
+def test_auto_does_not_reread_pauses_and_short_noises():
+    m = Skipping()
+    CohereStep(m, "auto").decode(np.concatenate([spoken((.1, 3)), np.zeros(5 * SR), spoken((.1, .3))]).astype(np.float32))
+    assert len(m.runs) == 1

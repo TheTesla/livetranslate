@@ -13,6 +13,8 @@ livetranslate/
   session.py                eine Aufnahme: Ton -> Erkennung -> Glossar -> Übersetzung -> Stimme; Liste aller Ereignisse
   audio.py  speech.py       Mikrofon und Dateien; Sätze schneiden, Piper, Ausgabegeräte
   offline.py  export.py     Datei transkribieren; Text und SRT
+  langid.py                 Sprache je Satz am Text erkennen (--language auto)
+  project.py  profiles.py   Aufnahme als Projektordner; gespeicherte Einstellungen
   glossary.py               Hörvarianten korrigieren, Begriffe beim Übersetzen schützen
   translate/                opus (Standard), hymt (über Ollama), nllb
   download.py  paths.py     Modelle in fester Fassung laden; Ordner und Umgebungsvariablen
@@ -51,6 +53,7 @@ Konzept, Messwerte und Fallstricke: `docs/STREAMING.md`; Modellwahl: `docs/MODEL
 .venv/bin/python tools/bench_live.py testaudio/vortrag_16k.wav        # maßgeblich, mehrere Minuten
 .venv/bin/python -m livetranslate --file testaudio/test2.wav          # Live-Pfad ohne Mikrofon
 packaging/appimage/build.sh && packaging/appimage/test.sh dist/*.AppImage
+# MSI: nur unter Windows, packaging/windows/{build,test}.ps1; sonst GitHub Actions -> Release -> Run workflow
 ```
 
 ## Regeln

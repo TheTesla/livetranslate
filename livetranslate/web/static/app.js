@@ -51,7 +51,8 @@ function addLine(line) {
 function renderLive() {
   $("open").textContent = page.open;
   $("preview").textContent = page.preview;
-  $("folder").hidden = $("empty").hidden = !!(page.lines.length || page.open || page.preview || page.state !== "stopped");
+  $("folder").hidden = page.state !== "stopped";
+  $("empty").hidden = !!(page.lines.length || page.open || page.preview || page.state !== "stopped");
 }
 function renderState() {
   document.body.className = page.state;
@@ -70,7 +71,7 @@ function renderAll() {
   $("lines").style.setProperty("--columns", 1 + page.targets.length);
   page.lines.forEach(addLine);
   const spoken = $("language").value;
-  $("head").textContent = page.targets.length ? [spoken, ...page.targets].map(l => NAMES[l]).join("  |  ") : "";
+  $("head").textContent = page.targets.length ? [spoken, ...page.targets].map(l => l === "auto" ? "Original" : NAMES[l]).join("  |  ") : "";
   $("save-lang").replaceChildren(make("option", {value: ""}, "Original"),
     ...page.targets.map(l => make("option", {value: l}, NAMES[l])));
   links();
@@ -87,6 +88,7 @@ function links() {
 const on = {
   state(d) {
     if (d.state === "loading") {
+      folder(d.folder);
       page = {state: "loading", lines: [], open: "", preview: "", targets: d.targets, time: 0};
       $("warnings").replaceChildren();
       renderAll();
@@ -122,7 +124,8 @@ async function load() {
   $("source-url").href = info.source_url;
   fillSettings();
   renderAll();
-  $("folder").textContent = `Jede Mitschrift wird fortlaufend gesichert in ${info.folder}`;
+  folder(info.folder);
+  $("projects").replaceChildren(...info.projects.map(p => make("option", {value: p})));
   $("warnings").replaceChildren();
   info.warnings.slice(-3).forEach(w => notify(w.text));
   connect();
@@ -142,6 +145,8 @@ function connect() {
 }
 function retry(ms) { setTimeout(() => load().catch(() => retry(1500)), ms); }
 
+const folder = path => { $("folder").textContent = `Jede Mitschrift wird fortlaufend gesichert in ${path}`; };
+
 // ---------------------------------------------------------------- Einstellungen
 function fillSettings() {
   const language = $("language").value || saved.language || "de";
@@ -155,7 +160,7 @@ function outputs(lang) {
   if (devices.length && !["", "none"].includes(selected) && !list.some(d => String(d.id) === selected)) selected = chosen.speak[lang] = "";
   return [make("option", {value: "", selected: selected === ""}, "Standardausgabe"),
     ...list.map(d => make("option", {value: String(d.id), selected: String(d.id) === selected}, d.name)),
-    make("option", {value: "none", selected: selected === "none"}, "Nur für Zuhörerseite")];
+    make("option", {value: "none", selected: selected === "none"}, "Kein Lautsprecher (für Zuhörerseite und Projekt)")];
 }
 function fillTargets() {
   const possible = info.languages[$("translator").value]?.[$("language").value] || [];
@@ -185,6 +190,7 @@ function current() {
     speak: Object.fromEntries(Object.entries(chosen.speak).filter(([l]) => possible.includes(l))),
     translator: $("translator").value, device: $("device").value,
     mic: mic === "file" || mic === "" ? null : Number(mic),
+    project: $("project").value.trim(), save: [...document.querySelectorAll("input[name=save]:checked")].map(x => x.value),
   };
 }
 const store = () => localStorage.setItem("settings", JSON.stringify(current()));
@@ -282,8 +288,66 @@ $("glossary-import").onchange = async e => {
   e.target.value = "";
 };
 
+// ---------------------------------------------------------------- Profile
+let profiles = {};
+/** Einstellungen in die Seite eintragen. Was fehlt, bleibt, wie es ist. */
+function apply(s) {
+  if (s.mode) document.querySelector(`input[name=mode][value=${CSS.escape(s.mode)}]`)?.click();
+  if (s.translator) $("translator").value = s.translator;
+  if (s.device) $("device").value = s.device;
+  if (s.language) $("language").value = s.language;
+  if (s.translate) chosen.translate = new Set(s.translate);
+  if (s.speak) chosen.speak = {...s.speak};
+  if ("mic" in s && $("source").value !== "file") $("source").value = s.mic == null ? "" : String(s.mic);
+  if ($("source").selectedIndex < 0) $("source").value = "";          // dieses Mikrofon gibt es gerade nicht
+  if (s.project !== undefined) $("project").value = s.project;
+  if (s.save) document.querySelectorAll("input[name=save]").forEach(x => { x.checked = s.save.includes(x.value); });
+  $("save-parts").hidden = !$("project").value.trim();
+}
+function takeProfiles(list, selected = "") {
+  profiles = list;
+  $("profile").replaceChildren(make("option", {value: ""}, Object.keys(list).length ? "auswählen …" : "noch keins gespeichert"),
+    ...Object.keys(list).map(n => make("option", {value: n, selected: n === selected}, n)));
+  $("profile-delete").hidden = !$("profile").value;
+}
+$("profile").onchange = guard(async () => {
+  const p = profiles[$("profile").value];
+  $("profile-delete").hidden = !p;
+  if (!p) return;
+  apply(p);
+  fillTargets();
+  for (const x of p.plugins ? plugins : []) {
+    const on = p.plugins.includes(x.name);
+    if (on !== x.running) await api(`/api/plugins/${x.name}`, {method: "POST", json: {on}});
+  }
+});
+$("profile-save").onclick = () => {
+  $("profile-name").value = $("profile").value;
+  $("profile-error").textContent = "";
+  $("profile-dialog").showModal();
+};
+$("profile-cancel").onclick = () => $("profile-dialog").close();
+$("profile-ok").onclick = async () => {
+  const name = $("profile-name").value.trim();
+  try {
+    if (!name) throw new Error("Bitte einen Namen eingeben.");
+    takeProfiles(await api(`/api/profiles/${encodeURIComponent(name)}`, {method: "PUT",
+      json: {...current(), plugins: plugins.filter(p => p.running).map(p => p.name)}}), name);
+    $("profile-dialog").close();
+  } catch (e) { $("profile-error").textContent = e.message; }
+};
+$("profile-name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("profile-ok").click(); } };
+$("profile-delete").onclick = guard(async () => {
+  const name = $("profile").value;
+  if (confirm(`Profil „${name}“ löschen?`)) takeProfiles(await api(`/api/profiles/${encodeURIComponent(name)}`, {method: "DELETE"}));
+});
+$("project").oninput = () => { $("save-parts").hidden = !$("project").value.trim(); store(); };
+document.querySelectorAll("input[name=save]").forEach(x => { x.onchange = store; });
+
 // ---------------------------------------------------------------- Plugins
+let plugins = [];
 function renderPlugins(list) {
+  plugins = list;
   $("plugins").replaceChildren(...list.map(p => {
     const box = make("div", {}, make("h2", {}, make("label", {}, make("input", {type: "checkbox", checked: p.running,
       onchange: guard(async e => {
@@ -299,10 +363,9 @@ function renderPlugins(list) {
 }
 
 // ---------------------------------------------------------------- Anfang
-if (saved.mode) document.querySelector(`input[name=mode][value=${CSS.escape(saved.mode)}]`)?.click();
-if (saved.translator) $("translator").value = saved.translator;
-if (saved.device) $("device").value = saved.device;
+apply(saved);
 load().catch(e => { $("status-text").textContent = e.message; retry(1500); });
 guard(loadDevices)();
 guard(async () => takeGlossary(await api("/api/glossary")))();
+guard(async () => takeProfiles(await api("/api/profiles")))();
 api("/api/plugins").then(renderPlugins).catch(() => {});

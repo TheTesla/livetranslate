@@ -27,9 +27,24 @@ jobs:
           name: appimage
           path: dist/
           compression-level: 0
+  msi:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: packaging\windows\build.ps1
+        shell: pwsh
+      - run: packaging\windows\test.ps1 (Get-Item dist\*.msi).FullName
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi
+          path: dist/
+          compression-level: 0
   release:
     if: github.ref_type == 'tag'
-    needs: [tests, appimage]
+    needs: [tests, appimage, msi]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -44,7 +59,7 @@ jobs:
   pypi:
     # Erst aktiv, wenn auf pypi.org der "Trusted Publisher" eingerichtet und die Variable PYPI_ENABLED=true gesetzt ist.
     if: github.ref_type == 'tag' && vars.PYPI_ENABLED == 'true'
-    needs: [tests, appimage]
+    needs: [tests, appimage, msi]
     runs-on: ubuntu-22.04
     environment: pypi
     permissions:

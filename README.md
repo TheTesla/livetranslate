@@ -8,12 +8,14 @@ Rechner, es gehen keine Aufnahmen und keine Texte ins Internet.
 ![Bedienseite: links die Einstellungen, rechts Deutsch, Englisch und Spanisch nebeneinander](docs/bild-bedienung.png)
 
 - **Mitschreiben** mit rund 3 % Wortfehlern auf vorgelesenem Deutsch, live genauso gut wie bei einer fertigen Datei
-- **Übersetzen** aus Deutsch nach Englisch, Spanisch, Französisch, Italienisch; dazu Englisch, Spanisch und Französisch
-  als gesprochene Sprache mit weniger Zielen
+- **Übersetzen** zwischen Deutsch, Englisch, Spanisch und Französisch, dazu nach Italienisch. Die gesprochene Sprache kann
+  von Satz zu Satz wechseln („Automatisch erkennen“)
 - **Vorlesen**, auch zwei Sprachen gleichzeitig: auf dem linken und rechten Kanal oder auf zwei Geräten
 - **Glossar** für Namen und Fachwörter: korrigiert falsch Gehörtes und legt Übersetzungen fest
 - **Zuhörerseite** (Plugin): Zuhörer lesen und hören im WLAN am eigenen Handy mit
 - **Songs** (Plugin): Liedtexte für den Beamer, die dem Gesang folgen, auch mit Strophen in wechselnden Sprachen
+- **Projekte**: Ton, Text mit Zeitstempeln, Übersetzungen und vorgelesener Ton einer Aufnahme in einem Ordner
+- **Profile** merken sich alle Einstellungen unter einem Namen
 - Bedienung im Browser, im eigenen Fenster oder auf der Kommandozeile
 
 ## Ausprobieren
@@ -21,6 +23,10 @@ Rechner, es gehen keine Aufnahmen und keine Texte ins Internet.
 **Linux, ohne Installation:** Die Datei `LiveTranslate-…-x86_64.AppImage` von der
 [Release-Seite](https://github.com/TheTesla/livetranslate/releases/latest) laden, in den Dateieigenschaften „Als Programm
 ausführen“ einschalten und doppelklicken. Die Bedienseite öffnet sich im Browser.
+
+**Windows:** `LiveTranslate-…-x86_64.msi` von derselben Seite laden und doppelklicken. Danach steht LiveTranslate im Startmenü und
+öffnet sich im eigenen Fenster; Administratorrechte sind nicht nötig. Die Datei ist nicht signiert, Windows warnt deshalb beim ersten
+Mal: „Weitere Informationen“, dann „Trotzdem ausführen“.
 
 **Mit pip** (Python 3.10 oder neuer):
 
@@ -33,7 +39,7 @@ livetranslate web
 ```
 
 Beim ersten Start lädt das Programm die Modelle: 2,4 GB für die Erkennung und je Sprache rund 150 MB für die Übersetzung und
-60 MB für die Stimme. Danach geht alles ohne Internet.
+60 MB für die Stimme. „Automatisch erkennen“ braucht je Zielsprache drei oder vier Übersetzungsmodelle, zusammen 500 bis 650 MB. Danach geht alles ohne Internet.
 
 ## Voraussetzungen
 
@@ -41,7 +47,7 @@ Beim ersten Start lädt das Programm die Modelle: 2,4 GB für die Erkennung und 
 |---|---|
 | Grafikkarte | mit Vulkan und 4 GB Speicher; entwickelt auf einer NVIDIA T550 (Laptop) |
 | ohne Grafikkarte | geht, aber die Erkennung kommt auf vielen Rechnern live nicht nach |
-| Betriebssystem | entwickelt und getestet unter Linux; Windows und macOS sind ungetestet |
+| Betriebssystem | entwickelt unter Linux; unter Windows sind nur Installation und Start automatisch getestet, macOS gar nicht |
 
 ## Benutzen
 
@@ -51,6 +57,9 @@ livetranslate gui                                   # dieselbe Seite im eigenen 
 livetranslate --rolling                             # Mikrofon mitschreiben, im Terminal
 livetranslate --rolling --speak en,es               # dazu Englisch links, Spanisch rechts vorlesen
 livetranslate --rolling --speak en=5,es=7           # je Sprache ein Ausgabegerät
+livetranslate --rolling --language auto --translate de,en    # Deutsch und Englisch gemischt
+livetranslate --rolling --project Vortrag           # alles in ~/LiveTranslate/Vortrag/ speichern
+livetranslate --profile Gottesdienst                # auf der Bedienseite gespeicherte Einstellungen
 livetranslate devices                               # Nummern der Geräte
 livetranslate file vortrag.wav --srt vortrag.srt --translate en     # Datei, so schnell wie möglich
 livetranslate --help
@@ -58,8 +67,20 @@ livetranslate --help
 
 Mit dem AppImage geht dasselbe, statt `livetranslate` steht dann der Name der Datei: `./LiveTranslate-…AppImage devices`.
 
-Bedienseite und Fenster sichern jede Mitschrift Satz für Satz unter `~/.local/share/livetranslate/mitschriften`. Dort bleibt sie,
-bis man sie löscht.
+**Projekt:** Name auf der Bedienseite eintragen oder `--project`. Jede Aufnahme bekommt darin einen Ordner mit Datum und Uhrzeit:
+
+| Datei | Inhalt | abschaltbar als |
+|---|---|---|
+| `original.flac` | Ton, wie ihn die Erkennung hört (16 kHz, mono) | `audio` |
+| `original.txt`, `original.srt` | Text und Untertitel mit Zeitstempeln | `text` |
+| `en.txt`, `en.srt`, … | dasselbe je Übersetzung | `translations` |
+| `en.flac`, … | vorgelesener Ton, zeitlich passend zum Original; nur für Sprachen mit „vorlesen“ | `speech` |
+
+Ohne Projekt sichern Bedienseite und Fenster nur den Text, Satz für Satz unter `~/.local/share/livetranslate/mitschriften`. Alles
+bleibt, bis man es löscht.
+
+**Automatisch erkennen** unterscheidet Deutsch, Englisch, Spanisch und Französisch je Satz. Sehr kurze Sätze („OK.“) zählen zur
+Sprache davor. Was schon in einer Zielsprache gesprochen wird, erscheint dort unverändert und wird nicht vorgelesen.
 
 Beim Vorlesen Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit.
 

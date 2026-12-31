@@ -96,3 +96,9 @@ td { padding: .2rem .3rem; }
 #ended { padding: 3rem 1.4rem; }
 
 .said { font-size: .7em; font-weight: 600; opacity: .6; margin-right: .5em; }
+.row { display: flex; gap: .4rem; margin-top: .25rem; }
+#profile { margin-top: .25rem; }
+fieldset label[for=profile], fieldset div > label:has(#project) { font-weight: 600; }
+#project { font-weight: 400; margin-top: .25rem; }
+#save-parts { display: grid; gap: .15rem; margin-top: .4rem; }
+#profile-dialog { width: min(26rem, 94vw); }

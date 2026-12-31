@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.0 (noch nicht veröffentlicht)
+
+- Gesprochene Sprache je Satz automatisch erkennen (de, en, es, fr), auch wenn sie mitten im Vortrag wechselt
+- Projekte: Originalton, Text, Untertitel, Übersetzungen und vorgelesener Ton in einem Ordner, einzeln abschaltbar
+- Profile für alle Einstellungen, auf der Bedienseite und mit `--profile`
+- Übersetzung aus Englisch nach Spanisch, Französisch und Italienisch; Spanisch und Französisch in alle anderen Sprachen
+- Windows: MSI mit eigenem Fenster
+- Behoben: `--language en --translate es` aus dem englischen README ging nicht
+
 ## 0.2.0 (31.12.2026)
 
 Aus den Versuchsskripten ist ein installierbares Programm geworden.

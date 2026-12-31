@@ -1,5 +1,4 @@
 import os
-import signal
 import subprocess
 import sys
 import textwrap
@@ -103,7 +102,7 @@ def test_crash_keeps_the_sound_so_far(folder):
         print(r.folder, flush=True); time.sleep(30)""")
     p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": os.getcwd()})
     path = p.stdout.readline().strip()
-    p.send_signal(signal.SIGKILL)
+    p.kill()
     p.wait()
     with sf.SoundFile(path + "/original.wav") as f:
         assert len(f.read(60 * 16000)) >= 55 * 16000

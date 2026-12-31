@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import socket
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -267,7 +268,8 @@ def create_app(ctl: Controller, port: int = 8765, quit=lambda: None):
 
 def bind(host: str, port: int, hint: str = "Einen anderen wählen: --port 0") -> socket.socket:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if sys.platform != "win32":         # dort hieße es: zwei Programme dürfen sich den Port teilen
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind((host, port))
         s.listen(128)               # ab jetzt gehört der Port uns

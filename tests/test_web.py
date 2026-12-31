@@ -335,3 +335,17 @@ def test_broken_profile_file_is_not_overwritten(web, tmp_path):
     path.write_text("kaputt")
     assert web.put("/api/profiles/a", json=SETTINGS).status_code == 400
     assert path.read_text() == "kaputt"
+
+
+def test_windows_does_not_share_the_port(monkeypatch):
+    """SO_REUSEADDR ließe unter Windows zwei Programme auf demselben Port zu."""
+    import socket
+    asked = []
+
+    class Socket(socket.socket):
+        def setsockopt(self, level, option, value):
+            asked.append(option)
+    monkeypatch.setattr(server.socket, "socket", Socket)
+    monkeypatch.setattr(server.sys, "platform", "win32")
+    server.bind("127.0.0.1", 0).close()
+    assert socket.SO_REUSEADDR not in asked

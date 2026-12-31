@@ -218,3 +218,21 @@ def test_unknown_profile_names_the_choices(folders, capsys):
     with pytest.raises(SystemExit):
         cli.main(["--profile", "Morgen"])
     assert "Abend" in capsys.readouterr().err
+
+
+def test_without_a_console_messages_go_to_a_file(tmp_path, monkeypatch):
+    """So startet das Fenster unter Windows (pythonw): stdout und stderr gibt es dort nicht."""
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    with pytest.raises(SystemExit):
+        cli.main(["file", "gibt-es-nicht.wav"])
+    sys.stdout.close()
+    assert "gibt-es-nicht.wav" in (tmp_path / "config" / "protokoll.txt").read_text(encoding="utf-8")
+
+
+def test_old_windows_encoding_does_not_stop_the_program(wav, monkeypatch):
+    import io
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    cli.main(["--file", wav, "--speed", "50"])
+    print("⚠ geht")

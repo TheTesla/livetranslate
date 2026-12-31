@@ -164,3 +164,20 @@ bekannt, wären es 0,0 % (geprüft an den ersten 200 s).
 - Der Vergleich gilt nur für bitgleiches Audio. Schon die Umwandlung von Float nach 16 Bit
   (Abweichung 0,000015 pro Sample) verschiebt Fenstergrenzen und ändert einzelne Wörter.
 - Gemessen an einer einzigen Aufnahme.
+
+## Wechselnde Sprachen: `--language auto`
+
+- Das Modell bekommt keine Sprache vorgegeben. Auf rein deutschem Text ändert das nichts: 3,25 % WER auf `fleurs_tune`, wie mit `de`.
+- Falle: Wechselt die Sprache in einem Fenster, überspringt Cohere manchmal einen ganzen Satz, auch mit fester Sprache. Die
+  Wortzeiten zeigen dann eine Lücke, obwohl gesprochen wird. `CohereStep._reread` liest solche Stellen (ab 0,8 s) einzeln, nur bei `auto`.
+- Gemessen an sechs künstlich gesprochenen Mischungen (Piper, je 9 Sätze in de, en, es):
+
+| | WER schnell endgültig | WER am genauesten | fehlende Sätze |
+|---|---|---|---|
+| ohne Nachlesen (3 Mischungen) | 12,7 % | 27,0 % | 3 und 7 von 27 |
+| mit Nachlesen (dieselben) | 1,2 % | 2,0 % | 0 und 1 von 27 |
+| mit Nachlesen (die 3 anderen, Gegenprobe) | 1,1 % | 0,0 % | 0 von 27 |
+
+- Echte Sprecher mit Akzent und mehrere Sprachen innerhalb eines Satzes sind nicht gemessen.
+- Die Sprache eines Satzes bestimmt `livetranslate/langid.py` am Text: auf FLEURS (`tune`) 99,3 % richtig bei fünf Wörtern, 90,5 % bei zwei.
+  Unter 0,9 Sicherheit gilt die Sprache davor.
