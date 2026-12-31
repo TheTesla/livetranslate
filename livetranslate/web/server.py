@@ -5,8 +5,10 @@ import asyncio
 import json
 import shutil
 import socket
+import threading
 import webbrowser
 from pathlib import Path
+from urllib.parse import urljoin
 
 import uvicorn
 from starlette.applications import Starlette
@@ -204,6 +206,27 @@ def create_app(ctl: Controller, port: int = 8765):
         return PlainTextResponse((to_srt if kind == "srt" else to_text)(lines, lang),
                                  headers={"content-disposition": f'attachment; filename="{name}"'})
 
+    async def list_plugins(request):
+        return JSONResponse(ctl.plugins.list())
+
+    async def switch_plugin(request):
+        name, body = request.path_params["name"], await _json(request)
+        if not isinstance(body, dict):
+            raise ValueError("Ungültige Anfrage")
+        if not body.get("on"):
+            await asyncio.to_thread(ctl.plugins.stop, name)
+            return JSONResponse({})
+        return JSONResponse({"info": await asyncio.to_thread(ctl.plugins.start, name, body.get("options"))})
+
+    async def plugin_page(scope, receive, send):
+        app = ctl.plugins.app(scope["path_params"]["name"])
+        if app is not None:
+            await app(scope, receive, send)
+        elif scope["type"] == "websocket":
+            await WebSocket(scope, receive, send).close(1008)
+        else:
+            await error("Dieses Plugin ist aus", 404)(scope, receive, send)
+
     async def events(ws):
         await stream(ws, ctl.hub)
 
@@ -215,19 +238,20 @@ def create_app(ctl: Controller, port: int = 8765):
         Route("/api/start", start, methods=["POST"]), Route("/api/stop", stop, methods=["POST"]),
         Route("/api/upload", upload, methods=["POST"]), Route("/api/glossary", glossary, methods=["GET", "PUT"]),
         Route("/api/glossary.csv", glossary_csv, methods=["GET", "POST"]), Route("/api/export", export),
-        WebSocketRoute("/ws", events), Mount("/static", StaticFiles(directory=STATIC)),
+        Route("/api/plugins", list_plugins), Route("/api/plugins/{name}", switch_plugin, methods=["POST"]),
+        Mount("/plugins/{name}", app=plugin_page), WebSocketRoute("/ws", events), Mount("/static", StaticFiles(directory=STATIC)),
     ], exception_handlers={ValueError: bad_value})
     return LocalOnly(app, port)
 
 
-def bind(host: str, port: int) -> socket.socket:
+def bind(host: str, port: int, hint: str = "Einen anderen wählen: --port 0") -> socket.socket:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind((host, port))
     except OSError as e:
         s.close()
-        raise RuntimeError(f"Port {port} ist belegt ({e.strerror}). Einen anderen wählen: --port 0") from None
+        raise RuntimeError(f"Port {port} ist belegt ({e.strerror}). {hint}") from None
     return s
 
 
@@ -235,17 +259,42 @@ def make_server(app) -> uvicorn.Server:
     return uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=3))
 
 
-def serve(port: int = 8765, browser: bool = True, glossary: str | None = None) -> int:
-    ctl = Controller(glossary_path=glossary)
-    try:
+class Running:
+    """Bedienserver in einem eigenen Thread, für das Fenster und die Kommandozeile."""
+
+    def __init__(self, port: int, glossary: str | None = None, plugins: dict | None = None):
         sock = bind("127.0.0.1", port)
         port = sock.getsockname()[1]
-        print(f"Bedienseite: http://127.0.0.1:{port}   (Strg+C beendet)", flush=True)
-        if browser:
-            webbrowser.open(f"http://127.0.0.1:{port}")
-        make_server(create_app(ctl, port)).run(sockets=[sock])
+        self.url = f"http://127.0.0.1:{port}/"
+        self.ctl = Controller(glossary_path=glossary)
+        try:
+            for name, options in (plugins or {}).items():
+                for link in self.ctl.plugins.start(name, options).get("links", []):
+                    print(f"{link['title']}: {urljoin(self.url, link['url'])}", flush=True)
+        except BaseException:
+            sock.close()
+            self.ctl.close()
+            raise
+        self.server = make_server(create_app(self.ctl, port))
+        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [sock]}, daemon=True)
+        self.thread.start()
+
+    def close(self) -> None:
+        self.server.should_exit = True
+        self.thread.join(10)
+        self.ctl.close()
+
+
+def serve(port: int = 8765, browser: bool = True, glossary: str | None = None, plugins: dict | None = None) -> int:
+    running = Running(port, glossary, plugins)
+    print(f"Bedienseite: {running.url}   (Strg+C beendet)", flush=True)
+    if browser:
+        webbrowser.open(running.url)
+    try:
+        while running.thread.is_alive():
+            running.thread.join(0.5)
     except KeyboardInterrupt:
-        pass
+        print("\nBeende …", flush=True)
     finally:
-        ctl.close()
+        running.close()
     return 0

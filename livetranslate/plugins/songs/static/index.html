@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Songs – LiveTranslate</title>
+<link rel="stylesheet" href="/plugins/songs/static/style.css">
+</head>
+<body>
+<aside id="panel">
+  <h1>Songs</h1>
+  <ol id="songs"></ol>
+  <p id="none" class="hint">Noch keine Songs. Lade Textdateien oder füge einen Text ein.</p>
+  <div class="row">
+    <button id="new">Text einfügen</button>
+    <label class="button">Dateien laden <input type="file" id="files" accept=".txt,text/plain" multiple hidden></label>
+  </div>
+  <label>Mikrofon oder Mischpult <select id="mic"></select></label>
+  <p class="hint">Läuft schon eine Aufnahme, wird deren Eingang benutzt.</p>
+  <fieldset>
+    <legend>Anzeige</legend>
+    <label><input type="radio" name="view" value="scroll"> Ganzer Text, scrollt mit</label>
+    <label><input type="radio" name="view" value="stanza"> Nur die aktuelle Strophe</label>
+    <label>Schriftgröße <input type="range" id="size" min="1.5" max="7" step="0.25"></label>
+  </fieldset>
+  <a id="projector" class="button" href="?anzeige" target="_blank" rel="noopener">Anzeige für Beamer öffnen</a>
+</aside>
+<main>
+  <div id="bar">
+    <button id="back" title="Pfeil hoch">Zeile zurück</button>
+    <button id="forward" title="Pfeil runter">Zeile weiter</button>
+    <button id="auto" title="Taste A"></button>
+    <button id="close">Song beenden</button>
+    <span id="status" role="status"></span>
+  </div>
+  <div id="stage" tabindex="0"><div id="text"></div></div>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+  <h2 id="editor-title">Song</h2>
+  <p class="hint">Erste Zeile: Titel. Leerzeilen trennen Strophen. [Refrain] über einer Strophe benennt sie; steht später nur
+    [Refrain] da, wird sie wiederholt. Die Sprache wird erkannt, festlegen geht mit [Strophe 2|es].</p>
+  <textarea id="source" spellcheck="false" aria-label="Liedtext"></textarea>
+  <p id="problem" class="error" role="alert"></p>
+  <div class="row"><button id="remove">Song löschen</button><span class="grow"></span>
+    <button id="cancel">Abbrechen</button><button id="save" class="primary">Speichern</button></div>
+</dialog>
+<script src="/plugins/songs/static/app.js" type="module"></script>
+</body>
+</html>

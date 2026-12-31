@@ -9,6 +9,7 @@ from pathlib import Path
 
 from livetranslate.glossary import Glossary
 from livetranslate.paths import config_dir
+from livetranslate.plugins import Manager
 from livetranslate.session import MODES, Event, ModelFactory, Session, Settings
 from livetranslate.web.hub import Hub
 
@@ -54,10 +55,38 @@ class Controller:
         self.hub, self.view, self.session = Hub(), View(), None
         self._subscribers: list = []
         self._taps: list = []
-        self._hold = False
+        self._hold = self._closing = False
         self._lock = threading.Lock()
+        self._listener, self._listening = None, None
+        self.plugins = Manager(self)
 
     # ------------------------------------------------------------ für Plugins
+    def listen(self, on: bool, mic: int | None = None) -> None:
+        """Ton auch dann an tap() liefern, wenn keine Aufnahme läuft. Die Mitschrift bleibt unberührt."""
+        with self._lock:
+            self._listening = Settings(mode="listen", mic=mic) if on else None
+            self._stop_listener()
+            if on and not self.running:
+                self._start_listener()
+
+    def _start_listener(self) -> None:
+        self._listener = Session(self._listening, factory=self.factory)
+        self._listener.subscribe(lambda e: self.publish("warning", e.data) if e.kind == "error" else None)
+        self._listener.tap(self._sound)
+        self._listener.start()
+
+    def _stop_listener(self) -> None:
+        if self._listener:
+            self._listener.stop(drain=False)
+            self._listener.join(10)
+            self._listener = None
+
+    def _resume_listener(self) -> None:
+        with self._lock:
+            if self._listening and not self.running and not self._closing:
+                self._stop_listener()
+                self._start_listener()
+
     def subscribe(self, callback):
         """callback(Event) für diese und alle späteren Aufnahmen; gibt Abmelden zurück."""
         self._subscribers.append(callback)
@@ -119,6 +148,7 @@ class Controller:
                 raise RuntimeError("Es läuft schon eine Aufnahme")
             if self.session:
                 self.session.join(10)
+            self._stop_listener()           # ein Mikrofon, ein Benutzer
             self.session = Session(settings, self.glossary, self.factory)
             self.session.hold = self._hold
             self.session.subscribe(self._event)
@@ -130,6 +160,9 @@ class Controller:
             self.session.stop(drain)
 
     def close(self) -> None:
+        self._closing = True
+        self.plugins.close()
+        self.listen(False)
         self.stop()
         if self.session:
             self.session.join(20)
@@ -147,6 +180,8 @@ class Controller:
                 callback(e)
             except Exception as error:
                 print(f"Fehler in Plugin: {type(error).__name__}: {error}")
+        if e.kind == "state" and e.data["state"] == "stopped" and self._listening:
+            threading.Thread(target=self._resume_listener, daemon=True).start()
 
     def _sound(self, chunk) -> None:
         for callback in list(self._taps):

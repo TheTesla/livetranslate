@@ -68,10 +68,13 @@ def _parser() -> argparse.ArgumentParser:
 
     for name, what in (("web", "Bedienung im Browser"), ("gui", "Bedienung im eigenen Fenster")):
         p = sub.add_parser(name, help=what)
-        p.add_argument("--port", type=int, default=8765 if name == "web" else 0, help="0: freien Port nehmen")
+        p.add_argument("--port", type=int, default=8765, help="Standard: 8765; 0: freien Port nehmen")
         if name == "web":
             p.add_argument("--no-browser", action="store_true", help="Browser nicht öffnen")
         p.add_argument("--glossary", metavar="DATEI")
+        p.add_argument("--audience", action="store_true", help="Zuhörerseite im WLAN einschalten")
+        p.add_argument("--audience-port", type=int, default=8766)
+        p.add_argument("--songs", action="store_true", help="Songs einschalten")
     sub.add_parser("devices", help="Ein- und Ausgabegeräte anzeigen")
     return ap
 
@@ -211,11 +214,14 @@ def main(argv: list[str] | None = None) -> int:
             return _file(a, ap)
         if a.command == "devices":
             return _devices()
+        plugins = {"audience": {"port": a.audience_port}} if a.audience else {}
+        if a.songs:
+            plugins["songs"] = {}
         if a.command == "web":
             from livetranslate.web import serve
-            return serve(port=a.port, browser=not a.no_browser, glossary=a.glossary)
+            return serve(port=a.port, browser=not a.no_browser, glossary=a.glossary, plugins=plugins)
         from livetranslate.gui import run
-        return run(port=a.port, glossary=a.glossary)
+        return run(port=a.port, glossary=a.glossary, plugins=plugins)
     except (MissingExtra, ValueError) as e:
         print(f"Fehler: {e}", file=sys.stderr)
         return 2

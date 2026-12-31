@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiveTranslate</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div id="languages" role="group" aria-label="Language"></div>
+  <button id="sound" aria-pressed="false" hidden></button>
+</header>
+<main id="lines" aria-live="polite"></main>
+<p id="waiting"></p>
+<button id="to-end" hidden>↓</button>
+<footer><a id="source-url" target="_blank" rel="noopener">LiveTranslate, AGPL-3.0</a></footer>
+<audio id="player"></audio>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>
