@@ -1,11 +1,11 @@
 # LiveTranslate
 
-[English version](README.en.md)
+[English version](https://github.com/TheTesla/livetranslate/blob/main/README.en.md)
 
 Schreibt gesprochene Sprache live mit, übersetzt sie und liest die Übersetzung vor. Alles rechnet auf dem eigenen
 Rechner, es gehen keine Aufnahmen und keine Texte ins Internet.
 
-![Bedienseite: links die Einstellungen, rechts Deutsch, Englisch und Spanisch nebeneinander](docs/bild-bedienung.png)
+![Bedienseite: links die Einstellungen, rechts Deutsch, Englisch und Spanisch nebeneinander](https://raw.githubusercontent.com/TheTesla/livetranslate/main/docs/bild-bedienung.png)
 
 - **Mitschreiben** mit rund 3 % Wortfehlern auf vorgelesenem Deutsch, live genauso gut wie bei einer fertigen Datei
 - **Übersetzen** zwischen Deutsch, Englisch, Spanisch und Französisch, dazu nach Italienisch. Die gesprochene Sprache kann
@@ -31,10 +31,10 @@ Mal: „Weitere Informationen“, dann „Trotzdem ausführen“.
 **Mit pip** (Python 3.10 oder neuer):
 
 ```bash
-sudo apt install git python3-venv libportaudio2      # Debian und Ubuntu
+sudo apt install python3-venv libportaudio2      # Debian und Ubuntu
 python3 -m venv livetranslate
 source livetranslate/bin/activate                    # in jedem neuen Terminal wiederholen
-pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
+pip install "livetranslate[all]"
 livetranslate web
 ```
 
@@ -92,9 +92,9 @@ Beim Vorlesen Kopfhörer benutzen, sonst hört das Mikrofon die Übersetzung mit
 | Schnell endgültig (`--rolling`) | etwa 4 s | 3,5 % |
 | Am genauesten (Standard im Terminal) | etwa 20 s | 3,1 % |
 
-**Glossar:** auf der Bedienseite oder als CSV-Datei mit `--glossary`, Beispiel: [examples/glossar.csv](examples/glossar.csv).
+**Glossar:** auf der Bedienseite oder als CSV-Datei mit `--glossary`, Beispiel: [examples/glossar.csv](https://github.com/TheTesla/livetranslate/blob/main/examples/glossar.csv).
 
-**Songs:** Auf der Bedienseite einschalten, Texte laden ([Beispiel](examples/lied.txt)) und „Anzeige für Beamer“ öffnen. Mit
+**Songs:** Auf der Bedienseite einschalten, Texte laden ([Beispiel](https://github.com/TheTesla/livetranslate/blob/main/examples/lied.txt)) und „Anzeige für Beamer“ öffnen. Mit
 Pfeiltasten lässt sich jederzeit von Hand weiterschalten. Im Test mit einzelnen Sängerinnen und Sängern ohne Band war 85 bis
 99 % der Zeit die richtige Zeile zu sehen. Mit einer singenden Gemeinde ist es noch nicht gemessen.
 
@@ -106,17 +106,17 @@ Pfeiltasten lässt sich jederzeit von Hand weiterschalten. Im Test mit einzelnen
 - Vor festgelegten Glossar-Übersetzungen kann der Artikel falsch sein („an heat pump“), denn der Übersetzer sieht nur einen Platzhalter.
 - Eigennamen sind die häufigste Fehlerquelle der Erkennung. Dafür ist das Glossar da.
 
-Messwerte und Verfahren: [docs/STREAMING.md](docs/STREAMING.md), Modellvergleich: [docs/MODELLE.md](docs/MODELLE.md).
+Messwerte und Verfahren: [docs/STREAMING.md](https://github.com/TheTesla/livetranslate/blob/main/docs/STREAMING.md), Modellvergleich: [docs/MODELLE.md](https://github.com/TheTesla/livetranslate/blob/main/docs/MODELLE.md).
 
 ## Sicherheit
 
 Die Bedienseite ist nur auf dem eigenen Rechner erreichbar. Die Zuhörerseite ist aus, bis man sie einschaltet; dann kann jeder
-im selben Netz mitlesen, aber nichts bedienen. Die Verbindung ist unverschlüsselt. Mehr: [SECURITY.md](SECURITY.md).
+im selben Netz mitlesen, aber nichts bedienen. Die Verbindung ist unverschlüsselt. Mehr: [SECURITY.md](https://github.com/TheTesla/livetranslate/blob/main/SECURITY.md).
 
 ## Mitmachen und Lizenz
 
-[CONTRIBUTING.md](CONTRIBUTING.md) erklärt den Einstieg, [docs/PLUGINS.md](docs/PLUGINS.md) eigene Plugins.
+[CONTRIBUTING.md](https://github.com/TheTesla/livetranslate/blob/main/CONTRIBUTING.md) erklärt den Einstieg, [docs/PLUGINS.md](https://github.com/TheTesla/livetranslate/blob/main/docs/PLUGINS.md) eigene Plugins.
 
-LiveTranslate ist freie Software unter der [AGPL-3.0](LICENSE) oder neuer, auch für kommerzielle Nutzung. Wer eine geänderte
+LiveTranslate ist freie Software unter der [AGPL-3.0](https://github.com/TheTesla/livetranslate/blob/main/LICENSE) oder neuer, auch für kommerzielle Nutzung. Wer eine geänderte
 Fassung weitergibt oder über das Netz anbietet, muss deren Quelltext anbieten. Modelle und Stimmen haben eigene Lizenzen, siehe
-[THIRD_PARTY.md](THIRD_PARTY.md); alle voreingestellten erlauben kommerzielle Nutzung.
+[THIRD_PARTY.md](https://github.com/TheTesla/livetranslate/blob/main/THIRD_PARTY.md); alle voreingestellten erlauben kommerzielle Nutzung.

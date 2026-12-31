@@ -1,11 +1,11 @@
 # LiveTranslate
 
-[Deutsche Fassung](README.md)
+[Deutsche Fassung](https://github.com/TheTesla/livetranslate/blob/main/README.md)
 
 Transcribes speech live, translates it and reads the translation aloud. Everything runs on your own computer; no audio and no
 text leaves it.
 
-![Control page: settings on the left, German, English and Spanish side by side on the right](docs/bild-bedienung.png)
+![Control page: settings on the left, German, English and Spanish side by side on the right](https://raw.githubusercontent.com/TheTesla/livetranslate/main/docs/bild-bedienung.png)
 
 - **Transcription** with about 3 % word errors on read German, live as good as on a finished file
 - **Translation** between German, English, Spanish and French, and into Italian. The spoken language may change from sentence to
@@ -32,10 +32,10 @@ not signed, so Windows warns the first time: choose “More info”, then “Run
 **With pip** (Python 3.10 or newer):
 
 ```bash
-sudo apt install git python3-venv libportaudio2      # Debian and Ubuntu
+sudo apt install python3-venv libportaudio2      # Debian and Ubuntu
 python3 -m venv livetranslate
 source livetranslate/bin/activate                    # repeat in every new terminal
-pip install "livetranslate[all] @ git+https://github.com/TheTesla/livetranslate"
+pip install "livetranslate[all]"
 livetranslate web
 ```
 
@@ -62,6 +62,6 @@ Use headphones when translations are read aloud, otherwise the microphone picks 
 
 ## License
 
-Free software under the [AGPL-3.0](LICENSE) or later, commercial use included. If you pass on a modified version or offer it over
-a network, you must offer its source code. Models and voices have their own licenses, see [THIRD_PARTY.md](THIRD_PARTY.md); all
+Free software under the [AGPL-3.0](https://github.com/TheTesla/livetranslate/blob/main/LICENSE) or later, commercial use included. If you pass on a modified version or offer it over
+a network, you must offer its source code. Models and voices have their own licenses, see [THIRD_PARTY.md](https://github.com/TheTesla/livetranslate/blob/main/THIRD_PARTY.md); all
 defaults allow commercial use.
